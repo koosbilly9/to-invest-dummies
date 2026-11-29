@@ -271,9 +271,7 @@
 
   function workerJson(path) {
     var requestPromise = isLocalDevServer()
-      ? requestJson("/worker-api" + path).catch(function () {
-          return requestJson(WORKER + path);
-        })
+      ? requestJson("/worker-api" + path)
       : requestJson(WORKER + path);
     return requestPromise.catch(function (error) {
       if ((error.message === "HTTP 404" || error.message === "HTTP 400") && path !== "/listings") {
@@ -302,6 +300,15 @@
           });
       }
       return candlePoints(candles);
+    });
+  }
+
+  function cryptoLatestPrice(symbol) {
+    var url = "https://data-api.binance.vision/api/v3/ticker/price?symbol=" + encodeURIComponent(symbol);
+    return requestJson(url).then(function (res) {
+      var price = res && number(res.price);
+      if (!Number.isFinite(price) || price <= 0) throw new Error("Binance ticker returned invalid price");
+      return price;
     });
   }
 
@@ -711,11 +718,24 @@
             errors.push(asset.key + " history: " + error.message);
           });
         }));
-      }).catch(function (error) {
-        errors.push("Crypto feed: " + error.message);
-        ASSETS.filter(function (asset) { return asset.type === "crypto"; }).forEach(function (asset) {
-          data[asset.key] = { error: "Feed unavailable" };
-        });
+      }).catch(function () {
+        return Promise.all(ASSETS.filter(function (asset) { return asset.type === "crypto"; }).map(function (asset) {
+          return Promise.all([cryptoLatestPrice(asset.symbol), cryptoHistory(asset.symbol)]).then(function (pair) {
+            var current = pair[0];
+            var history = pair[1];
+            var indicators = calculateIndicators(history);
+            indicators.current = current;
+            if (Number.isFinite(current)) {
+              if (Number.isFinite(indicators.high)) indicators.high = Math.max(indicators.high, current);
+              if (Number.isFinite(indicators.low)) indicators.low = Math.min(indicators.low, current);
+              if (Number.isFinite(indicators.ma200)) indicators.cycle = current >= indicators.ma200 ? "Bull" : "Bear";
+            }
+            data[asset.key] = { slug: asset.slug, indicators: indicators };
+          }).catch(function (fallbackError) {
+            data[asset.key] = { error: "Feed unavailable" };
+            errors.push(asset.key + ": " + fallbackError.message);
+          });
+        }));
       }),
       Promise.all(ASSETS.filter(function (asset) { return asset.type === "index" || asset.type === "fund"; }).map(function (asset) {
         return indexHistory(asset).then(function (points) {

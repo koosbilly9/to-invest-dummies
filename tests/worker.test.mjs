@@ -61,3 +61,41 @@ test("allows localhost:4200 and 127.0.0.1:4200 CORS origins on protected routes"
     assert.equal(res.headers.get("Access-Control-Allow-Origin"), origin);
   }
 });
+
+test("GET /listings falls back to Binance spot ticker when CoinMarketCap returns non-200", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("coinmarketcap.com")) {
+        return new Response("rate limited", { status: 429 });
+      }
+      assert.match(String(url), /data-api\.binance\.vision\/api\/v3\/ticker\/price/);
+      return new Response(
+        JSON.stringify([
+          { symbol: "BTCUSDT", price: "95000.12" },
+          { symbol: "ETHUSDT", price: "3400.50" },
+          { symbol: "XRPUSDT", price: "2.15" },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const req = new Request("https://to-invest-dummies.example/listings", {
+      headers: { Origin: "http://localhost:4200" },
+    });
+    const res = await worker.fetch(req, {
+      CMC_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.source, "Binance");
+    assert.equal(body.data.length, 3);
+    assert.equal(body.data[0].symbol, "BTC");
+    assert.equal(body.data[0].quote.USD.price, 95000.12);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});

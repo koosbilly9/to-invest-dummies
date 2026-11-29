@@ -11,6 +11,12 @@ const ALLOWED_ORIGINS = [
 
 const QS = "start=1&limit=50&convert=USD&sort=market_cap&sort_dir=desc";
 const CMC_BASE = "https://pro-api.coinmarketcap.com";
+const BINANCE_TICKER_URL = "https://data-api.binance.vision/api/v3/ticker/price";
+const CRYPTO_FALLBACK_COINS = [
+  { id: 1, name: "Bitcoin", symbol: "BTC", slug: "bitcoin", binanceSymbol: "BTCUSDT" },
+  { id: 1027, name: "Ethereum", symbol: "ETH", slug: "ethereum", binanceSymbol: "ETHUSDT" },
+  { id: 52, name: "XRP", symbol: "XRP", slug: "xrp", binanceSymbol: "XRPUSDT" },
+];
 const YAHOO_SYMBOLS = {
   sp500: "^GSPC",
   nasdaq100: "^NDX",
@@ -396,6 +402,42 @@ async function handleMoneyMarket(request, env, ctx, corsHeaders) {
   return response;
 }
 
+async function fetchBinanceFallbackListings() {
+  const symbols = JSON.stringify(CRYPTO_FALLBACK_COINS.map((c) => c.binanceSymbol));
+  const url = `${BINANCE_TICKER_URL}?symbols=${encodeURIComponent(symbols)}`;
+  const res = await fetchWithTimeout(url, "application/json");
+  if (!res.ok) {
+    throw new Error(`Binance ticker returned HTTP ${res.status}`);
+  }
+  const rows = await res.json();
+  if (!Array.isArray(rows)) {
+    throw new Error("Binance ticker payload was not an array");
+  }
+  const priceBySymbol = new Map();
+  for (const row of rows) {
+    if (row && typeof row.symbol === "string") {
+      const price = Number(row.price);
+      if (Number.isFinite(price) && price > 0) {
+        priceBySymbol.set(row.symbol, price);
+      }
+    }
+  }
+  const data = CRYPTO_FALLBACK_COINS.map((coin) => {
+    const price = priceBySymbol.get(coin.binanceSymbol);
+    if (!Number.isFinite(price)) {
+      throw new Error(`Missing Binance price for ${coin.symbol}`);
+    }
+    return {
+      id: coin.id,
+      name: coin.name,
+      symbol: coin.symbol,
+      slug: coin.slug,
+      quote: { USD: { price } },
+    };
+  });
+  return { data, source: "Binance" };
+}
+
 export default {
   async fetch(request, env = {}, ctx) {
     const url = new URL(request.url);
@@ -495,10 +537,32 @@ export default {
       });
     } catch (error) {
       console.error("CoinMarketCap request failed:", error);
+      if (url.pathname === "/listings") {
+        try {
+          const fallback = await fetchBinanceFallbackListings();
+          return jsonResponse(fallback, 200, {
+            ...cors,
+            "Cache-Control": "public, max-age=300",
+          });
+        } catch (fallbackError) {
+          console.error("Binance listings fallback failed:", fallbackError);
+        }
+      }
       return jsonResponse({ error: "CoinMarketCap request failed" }, 502, cors);
     }
 
     if (!upstream.ok) {
+      if (url.pathname === "/listings") {
+        try {
+          const fallback = await fetchBinanceFallbackListings();
+          return jsonResponse(fallback, 200, {
+            ...cors,
+            "Cache-Control": "public, max-age=300",
+          });
+        } catch (fallbackError) {
+          console.error("Binance listings fallback failed:", fallbackError);
+        }
+      }
       const status = upstream.status === 429 ? 429 : 502;
       const errorHeaders = { ...cors };
       if (status === 429) {

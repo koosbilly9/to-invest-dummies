@@ -4,7 +4,7 @@ A static, single-page Angular market snapshot for BTC, ETH, XRP, the S&P 500, Na
 
 ## Data and indicators
 
-- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`).
+- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`).
 - Index history: Yahoo Finance (`^GSPC` and `^NDX` chart API and history page fallback) and Stooq (`^spx` and `^ndx` free daily CSV feed).
 - Coronation Top 20 history: Moneyweb / ProfileData five-year daily unit trust NAV feed (`CNTF`, converted from South African cents per unit to `ZAR`).
 - Global money vs. hard assets pie chart: `GET /api/money-market` on `cloudflare/worker.js` serves Global Fiat M2 (`$103.9T`), Gold (`$24.6T`), Silver (`$2.3T`), and live total cryptocurrency market cap from CoinGecko `/api/v3/global` (`$2.0T` fallback), cached for 1 hour via `caches.default` and rendered as a 3D stepped SVG pie chart.
