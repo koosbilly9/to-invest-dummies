@@ -17,7 +17,7 @@ A static, single-page Angular market snapshot for BTC, ETH, XRP, the S&P 500, Na
 
 Run `bun run build` to compile the Angular single-page application (`src/app/app.component.ts`), which also preserves root static hosting compatibility. It uses the `to-invest-dummies` Worker in `cloudflare/worker.js` for market-data requests. From this project root, run `bun x wrangler deploy`, then reload the page or press **Refresh data**. The Worker has its own `CMC_RATE_LIMITER` binding and supports an optional `CMC_KEY` secret.
 
-The Worker permits the GitHub Pages origin and the opaque `null` origin used by local `file://` previews. It only returns public market data, and requests remain rate-limited; `null` is not an authentication mechanism. Market data is cached upstream and in each browser for one hour.
+The Worker permits the GitHub Pages origin, local `http://localhost:4200` / `http://127.0.0.1:4200` dev origins (with a `/worker-api` proxy in `proxy.conf.json` for `bun run start`), and the opaque `null` origin used by local `file://` previews. It only returns public market data, and requests remain rate-limited; `null` is not an authentication mechanism. Market data is cached upstream and in each browser for one hour.
 
 ## Tests
 

@@ -1,0 +1,13 @@
+{
+  "/worker-api": {
+    "target": "https://to-invest-dummies.koosbilly9.workers.dev",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/worker-api": ""
+    },
+    "headers": {
+      "Origin": "https://koosbilly9.github.io"
+    }
+  }
+}

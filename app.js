@@ -260,8 +260,22 @@
     return next();
   }
 
+  function isLocalDevServer() {
+    var loc = root && root.location;
+    return !!(
+      loc &&
+      (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") &&
+      loc.port === "4200"
+    );
+  }
+
   function workerJson(path) {
-    return requestJson(WORKER + path).catch(function (error) {
+    var requestPromise = isLocalDevServer()
+      ? requestJson("/worker-api" + path).catch(function () {
+          return requestJson(WORKER + path);
+        })
+      : requestJson(WORKER + path);
+    return requestPromise.catch(function (error) {
       if ((error.message === "HTTP 404" || error.message === "HTTP 400") && path !== "/listings") {
         throw new Error("Shared Worker needs its /history route deployed");
       }

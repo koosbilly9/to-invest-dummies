@@ -3,6 +3,8 @@
 
 const ALLOWED_ORIGINS = [
   "https://koosbilly9.github.io",
+  "http://localhost:4200",
+  "http://127.0.0.1:4200",
   "null",
   // "https://signals.to-web.co.za",   // add your own domain here when you use it
 ];

@@ -49,3 +49,15 @@ test("GET /api/money-market returns live CoinGecko total market cap and falls ba
     console.error = originalError;
   }
 });
+
+test("allows localhost:4200 and 127.0.0.1:4200 CORS origins on protected routes", async () => {
+  for (const origin of ["http://localhost:4200", "http://127.0.0.1:4200"]) {
+    const preflight = new Request("https://to-invest-dummies.example/listings", {
+      method: "OPTIONS",
+      headers: { Origin: origin },
+    });
+    const res = await worker.fetch(preflight, {});
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"), origin);
+  }
+});
