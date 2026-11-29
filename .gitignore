@@ -4,3 +4,8 @@
 !.dev.vars.example
 .env*
 !.env.example
+
+# Angular build & dependencies
+node_modules/
+dist/
+.angular/

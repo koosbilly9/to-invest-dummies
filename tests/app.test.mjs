@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const {
+  ASSETS,
+  assetIconText,
   build3dPieSvg,
   buildMoneyMarketPayload,
   calculateIndicators,
@@ -16,6 +18,27 @@ const {
   ma200ValueClass,
   sentiment,
 } = require("../app.js");
+
+test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, and Coronation Top 20 in ASSETS", () => {
+  assert.deepEqual(
+    ASSETS.map((a) => a.key),
+    ["BTC", "ETH", "XRP", "SP500", "NASDAQ100", "CORONATION"],
+  );
+  const xrp = ASSETS.find((a) => a.key === "XRP");
+  assert.deepEqual(xrp, {
+    key: "XRP",
+    name: "XRP",
+    type: "crypto",
+    symbol: "XRPUSDT",
+    currency: "USD",
+    url: "https://xrpl.org",
+    slug: "xrp",
+  });
+  assert.equal(assetIconText("XRP"), "XRP");
+  assert.equal(assetIconText("NASDAQ100"), "N100");
+  assert.equal(assetIconText("CORONATION"), "C20");
+  assert.equal(assetIconText("SP500"), "S&P");
+});
 
 test("calculates five-year candle extremes and the completed 200-day cycle", () => {
   const points = Array.from({ length: 220 }, (_, index) => [

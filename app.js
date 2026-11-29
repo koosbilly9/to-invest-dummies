@@ -6,7 +6,7 @@
   var BINANCE = "https://data-api.binance.vision/api/v3/klines";
   var FNG = "https://api.alternative.me/fng/";
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
-  var CACHE_KEY = "invest-dummies-market-v7";
+  var CACHE_KEY = "invest-dummies-market-v8";
   var CACHE_MS = 60 * 60 * 1000;
   var MONEY_MARKET_BASELINES = {
     fiat: 103.9,
@@ -17,6 +17,7 @@
   var ASSETS = [
     { key: "BTC", name: "Bitcoin", type: "crypto", symbol: "BTCUSDT", currency: "USD", url: "https://bitcoin.org", slug: "bitcoin" },
     { key: "ETH", name: "Ethereum", type: "crypto", symbol: "ETHUSDT", currency: "USD", url: "https://ethereum.org", slug: "ethereum" },
+    { key: "XRP", name: "XRP", type: "crypto", symbol: "XRPUSDT", currency: "USD", url: "https://xrpl.org", slug: "xrp" },
     { key: "SP500", name: "S&P 500", type: "index", ticker: "sp500", yahooSymbol: "^GSPC", stooqSymbol: "^spx", currency: "USD", url: "https://www.spglobal.com/spdji/en/indices/equity/sp-500/", quoteUrl: "https://finance.yahoo.com/quote/%5EGSPC/" },
     { key: "NASDAQ100", name: "Nasdaq 100", type: "index", ticker: "nasdaq100", yahooSymbol: "^NDX", stooqSymbol: "^ndx", currency: "USD", url: "https://www.nasdaq.com/solutions/nasdaq-100", quoteUrl: "https://finance.yahoo.com/quote/%5ENDX/" },
     { key: "CORONATION", name: "Coronation Top 20", type: "fund", ticker: "coronation", moneywebCode: "CNTF", currency: "ZAR", url: "https://www.coronation.com/en-za/personal/funds/top-20/", quoteUrl: "https://www.moneyweb.co.za/tools-and-data/click-a-unit-trust/CNTF/" }
@@ -25,6 +26,13 @@
   function number(value) {
     if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return NaN;
     return Number(value);
+  }
+
+  function assetIconText(key) {
+    if (key === "NASDAQ100") return "N100";
+    if (key === "CORONATION") return "C20";
+    if (key === "SP500") return "S&P";
+    return key;
   }
 
   function calculateIndicators(points) {
@@ -482,7 +490,7 @@
 
     var shadow = '<ellipse cx="' + cx + '" cy="' + (cy + 14) + '" rx="' + (rx + 22) + '" ry="' + (ry + 14) + '" fill="url(#pieFloorShadow)"/>';
 
-    var sliceGroups = slices.map(function (s, idx) {
+    var sliceGroups = slices.map(function (s) {
       var cutColor = shadeHexColor(s.asset.color, 0.72);
       var strokeColor = shadeHexColor(s.asset.color, 0.58);
       var midAngle = (s.start + s.end) / 2;
@@ -642,62 +650,15 @@
       : "";
   }
 
-  function render(data, timestamp) {
-    var rows = ASSETS.map(function (asset) {
-      var result = data[asset.key] || {};
-      var cycle = result.indicators && result.indicators.cycle;
-      var cycleClass = cycle === "Bull" ? "positive" : cycle === "Bear" ? "negative" : "";
-      var percentBelow = percentBelowHigh(
-        result.indicators && result.indicators.current,
-        result.indicators && result.indicators.high
-      );
-      var fear = asset.type === "crypto" && data.fearGreed
-        ? '<span class="value">' + data.fearGreed.value + '</span><div class="asset-sub">' + escapeHtml(data.fearGreed.label) + "</div>"
-        : "—";
-      var indicators = result.indicators || {};
-      var status = result.error
-        ? '<div class="asset-sub">' + escapeHtml(result.error) + "</div>"
-        : "";
-      var nameHtml = asset.url
-        ? '<a href="' + escapeHtml(asset.url) + '" target="_blank" rel="noopener">' + escapeHtml(asset.name) + "</a>"
-        : escapeHtml(asset.name);
-      var slug = result.slug || asset.slug;
-      var tickerHref = slug
-        ? "https://coinmarketcap.com/currencies/" + encodeURIComponent(slug) + "/"
-        : asset.quoteUrl || "";
-      var tickerHtml = tickerHref
-        ? '<a href="' + escapeHtml(tickerHref) + '" target="_blank" rel="noopener">' + escapeHtml(asset.key) + "</a>"
-        : escapeHtml(asset.key);
-      return "<tr>" +
-        '<td><div class="asset"><span class="coin-icon">' + escapeHtml(asset.key === "NASDAQ100" ? "N100" : asset.key === "CORONATION" ? "C20" : asset.key === "SP500" ? "S&P" : asset.key) + '</span><div><div class="asset-name">' + nameHtml + '</div><div class="asset-sub">' + tickerHtml + status + "</div></div></div></td>" +
-        '<td class="value">' + formatPrice(result.indicators && result.indicators.low, asset.currency) + "</td>" +
-        '<td class="value ' + currentPriceClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.current, asset.currency) + "</td>" +
-        '<td class="value ' + percentClass(percentBelow) + '">' + displayPercent(percentBelow) + "</td>" +
-        '<td class="value">' + formatPrice(result.indicators && result.indicators.high, asset.currency) + "</td>" +
-        '<td class="value ' + ma200ValueClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.ma200, asset.currency) + "</td>" +
-        "<td>" + fear + "</td>" +
-        '<td class="' + cycleClass + '">' + (cycle || "—") + "</td>" +
-        "</tr>";
-    });
-    document.getElementById("assets").innerHTML = rows.join("");
-    document.getElementById("updated").textContent = timestamp
-      ? "Updated " + new Date(timestamp).toLocaleString()
-      : "Some feeds may be unavailable";
-    renderMoneyMarket(data.moneyMarket);
-  }
-
-  function load() {
-    var button = document.getElementById("refresh");
-    var notice = document.getElementById("notice");
-    button.disabled = true;
-    notice.textContent = "Fetching current prices and history…";
-
-    var cached = readCache();
-    if (cached && !root.forceRefresh) {
-      render(cached.data, cached.time);
-      notice.textContent = "Showing a saved snapshot from this browser. Refresh is available once the snapshot expires.";
-      button.disabled = false;
-      return Promise.resolve();
+  function fetchMarketSnapshot(forceRefresh) {
+    var cached = !forceRefresh ? readCache() : null;
+    if (cached) {
+      return Promise.resolve({
+        data: cached.data,
+        timestamp: cached.time,
+        fromCache: true,
+        notice: "Showing a saved snapshot from this browser. Refresh is available once the snapshot expires."
+      });
     }
 
     var data = {};
@@ -738,7 +699,9 @@
         }));
       }).catch(function (error) {
         errors.push("Crypto feed: " + error.message);
-        ["BTC", "ETH"].forEach(function (key) { data[key] = { error: "Feed unavailable" }; });
+        ASSETS.filter(function (asset) { return asset.type === "crypto"; }).forEach(function (asset) {
+          data[asset.key] = { error: "Feed unavailable" };
+        });
       }),
       Promise.all(ASSETS.filter(function (asset) { return asset.type === "index" || asset.type === "fund"; }).map(function (asset) {
         return indexHistory(asset).then(function (points) {
@@ -757,7 +720,7 @@
         data.moneyMarket = value;
       })
     ]).then(function () {
-      render(data, Date.now());
+      var now = Date.now();
       var cacheable = ASSETS.filter(function (asset) {
         return asset.type !== "fund";
       }).every(function (asset) {
@@ -771,9 +734,75 @@
           !!row.indicators.cycle;
       });
       if (cacheable) saveCache(data);
-      notice.textContent = errors.length
+      var noticeText = errors.length
         ? "Some data could not be loaded: " + errors.join("; ") + "."
         : "Signals use completed daily data. Figures may be delayed.";
+      return {
+        data: data,
+        timestamp: now,
+        fromCache: false,
+        notice: noticeText
+      };
+    });
+  }
+
+  function render(data, timestamp) {
+    var assetsEl = document.getElementById("assets");
+    var updatedEl = document.getElementById("updated");
+    if (!assetsEl || !updatedEl) return;
+    var rows = ASSETS.map(function (asset) {
+      var result = data[asset.key] || {};
+      var cycle = result.indicators && result.indicators.cycle;
+      var cycleClass = cycle === "Bull" ? "positive" : cycle === "Bear" ? "negative" : "";
+      var percentBelow = percentBelowHigh(
+        result.indicators && result.indicators.current,
+        result.indicators && result.indicators.high
+      );
+      var fear = asset.type === "crypto" && data.fearGreed
+        ? '<span class="value">' + data.fearGreed.value + '</span><div class="asset-sub">' + escapeHtml(data.fearGreed.label) + "</div>"
+        : "—";
+      var indicators = result.indicators || {};
+      var status = result.error
+        ? '<div class="asset-sub">' + escapeHtml(result.error) + "</div>"
+        : "";
+      var nameHtml = asset.url
+        ? '<a href="' + escapeHtml(asset.url) + '" target="_blank" rel="noopener">' + escapeHtml(asset.name) + "</a>"
+        : escapeHtml(asset.name);
+      var slug = result.slug || asset.slug;
+      var tickerHref = slug
+        ? "https://coinmarketcap.com/currencies/" + encodeURIComponent(slug) + "/"
+        : asset.quoteUrl || "";
+      var tickerHtml = tickerHref
+        ? '<a href="' + escapeHtml(tickerHref) + '" target="_blank" rel="noopener">' + escapeHtml(asset.key) + "</a>"
+        : escapeHtml(asset.key);
+      return "<tr>" +
+        '<td><div class="asset"><span class="coin-icon">' + escapeHtml(assetIconText(asset.key)) + '</span><div><div class="asset-name">' + nameHtml + '</div><div class="asset-sub">' + tickerHtml + status + "</div></div></div></td>" +
+        '<td class="value">' + formatPrice(result.indicators && result.indicators.low, asset.currency) + "</td>" +
+        '<td class="value ' + currentPriceClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.current, asset.currency) + "</td>" +
+        '<td class="value ' + percentClass(percentBelow) + '">' + displayPercent(percentBelow) + "</td>" +
+        '<td class="value">' + formatPrice(result.indicators && result.indicators.high, asset.currency) + "</td>" +
+        '<td class="value ' + ma200ValueClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.ma200, asset.currency) + "</td>" +
+        "<td>" + fear + "</td>" +
+        '<td class="' + cycleClass + '">' + (cycle || "—") + "</td>" +
+        "</tr>";
+    });
+    assetsEl.innerHTML = rows.join("");
+    updatedEl.textContent = timestamp
+      ? "Updated " + new Date(timestamp).toLocaleString()
+      : "Some feeds may be unavailable";
+    renderMoneyMarket(data.moneyMarket);
+  }
+
+  function load() {
+    var button = document.getElementById("refresh");
+    var notice = document.getElementById("notice");
+    if (!button || !notice) return Promise.resolve();
+    button.disabled = true;
+    notice.textContent = "Fetching current prices and history…";
+
+    return fetchMarketSnapshot(!!root.forceRefresh).then(function (snapshot) {
+      render(snapshot.data, snapshot.timestamp);
+      notice.textContent = snapshot.notice;
     }).catch(function (error) {
       notice.textContent = "Could not load market data: " + error.message;
       console.error("Market data request failed:", error);
@@ -782,26 +811,39 @@
     });
   }
 
+  var api = {
+    ASSETS: ASSETS,
+    MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
+    assetIconText: assetIconText,
+    build3dPieSvg: build3dPieSvg,
+    buildMoneyMarketPayload: buildMoneyMarketPayload,
+    calculateIndicators: calculateIndicators,
+    currentPriceClass: currentPriceClass,
+    displayPercent: displayPercent,
+    fetchMarketSnapshot: fetchMarketSnapshot,
+    formatPrice: formatPrice,
+    ma200ValueClass: ma200ValueClass,
+    parseMoneywebGraph: parseMoneywebGraph,
+    parseStooqCsv: parseStooqCsv,
+    parseYahooChart: parseYahooChart,
+    percentBelowHigh: percentBelowHigh,
+    percentClass: percentClass,
+    sentiment: sentiment
+  };
+
+  root.InvestDummiesCore = api;
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {
-      build3dPieSvg: build3dPieSvg,
-      buildMoneyMarketPayload: buildMoneyMarketPayload,
-      calculateIndicators: calculateIndicators,
-      parseMoneywebGraph: parseMoneywebGraph,
-      parseStooqCsv: parseStooqCsv,
-      parseYahooChart: parseYahooChart,
-      percentClass: percentClass,
-      percentBelowHigh: percentBelowHigh,
-      currentPriceClass: currentPriceClass,
-      ma200ValueClass: ma200ValueClass,
-      sentiment: sentiment
-    };
+    module.exports = api;
   }
-  if (typeof document !== "undefined") {
-    document.getElementById("refresh").addEventListener("click", function () {
-      root.forceRefresh = true;
-      load().finally(function () { root.forceRefresh = false; });
-    });
-    load();
+  if (typeof document !== "undefined" && !document.querySelector("app-root")) {
+    var refreshBtn = document.getElementById("refresh");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", function () {
+        root.forceRefresh = true;
+        load().finally(function () { root.forceRefresh = false; });
+      });
+      load();
+    }
   }
 })(typeof window !== "undefined" ? window : globalThis);
