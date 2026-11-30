@@ -9,6 +9,8 @@
   var CACHE_KEY = "invest-dummies-market-v8";
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
+  var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
+  var memoryUsdZarCache = null;
   var COMMON_CRYPTO_NAMES = {
     BTC: "Bitcoin",
     ETH: "Ethereum",
@@ -1103,10 +1105,125 @@
     });
   }
 
-  function summarizePortfolio(entries, marketData, extraPrices, assetsList) {
+  function currentDayKey(nowMs) {
+    var d = new Date(Number.isFinite(nowMs) ? nowMs : Date.now());
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function readUsdZarDailyCache(nowMs, storageObj) {
+    var todayKey = currentDayKey(nowMs);
+    var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (store && typeof store.getItem === "function") {
+      try {
+        var raw = store.getItem(USD_ZAR_CACHE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.day === todayKey && Number.isFinite(Number(parsed.rate)) && Number(parsed.rate) > 0) {
+            return Number(parsed.rate);
+          }
+        }
+      } catch (err) {
+        console.warn("Could not read USD/ZAR daily cache:", err);
+      }
+    }
+    if (memoryUsdZarCache && memoryUsdZarCache.day === todayKey && Number.isFinite(memoryUsdZarCache.rate) && memoryUsdZarCache.rate > 0) {
+      return memoryUsdZarCache.rate;
+    }
+    return null;
+  }
+
+  function saveUsdZarDailyCache(rate, nowMs, storageObj) {
+    var numericRate = number(rate);
+    if (!Number.isFinite(numericRate) || numericRate <= 0) return null;
+    var payload = {
+      day: currentDayKey(nowMs),
+      rate: Number(numericRate.toFixed(6))
+    };
+    memoryUsdZarCache = payload;
+    var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (store && typeof store.setItem === "function") {
+      try {
+        store.setItem(USD_ZAR_CACHE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn("Could not save USD/ZAR daily cache:", err);
+      }
+    }
+    return payload.rate;
+  }
+
+  function parseUsdZarYahooOpen(payload) {
+    var result = payload && payload.chart && Array.isArray(payload.chart.result) && payload.chart.result[0];
+    if (!result) throw new Error("Invalid Yahoo USD/ZAR response");
+    var meta = result.meta || {};
+    var regOpen = number(meta.regularMarketOpen);
+    if (Number.isFinite(regOpen) && regOpen > 0) return regOpen;
+    var quote = result.indicators && Array.isArray(result.indicators.quote) && result.indicators.quote[0];
+    var opens = quote && Array.isArray(quote.open) ? quote.open : [];
+    for (var i = opens.length - 1; i >= 0; i--) {
+      var openVal = number(opens[i]);
+      if (Number.isFinite(openVal) && openVal > 0) return openVal;
+    }
+    var prevClose = number(meta.chartPreviousClose || meta.previousClose || meta.regularMarketPrice);
+    if (Number.isFinite(prevClose) && prevClose > 0) return prevClose;
+    throw new Error("Missing USD/ZAR opening rate in Yahoo payload");
+  }
+
+  function fetchUsdZarOpeningRate(options) {
+    var opts = options || {};
+    var nowMs = opts.nowMs;
+    var storageObj = opts.storage;
+    if (!opts.forceRefresh) {
+      var cachedRate = readUsdZarDailyCache(nowMs, storageObj);
+      if (cachedRate !== null) {
+        return Promise.resolve(cachedRate);
+      }
+    }
+
+    var yahooUrl = "https://query1.finance.yahoo.com/v8/finance/chart/ZAR=X?range=5d&interval=1d";
+    var attempts = [
+      function () {
+        return requestJson("https://api.allorigins.win/raw?url=" + encodeURIComponent(yahooUrl)).then(parseUsdZarYahooOpen);
+      },
+      function () {
+        return requestJson("https://api.frankfurter.app/latest?from=USD&to=ZAR").then(function (res) {
+          var rate = res && res.rates && number(res.rates.ZAR);
+          if (!Number.isFinite(rate) || rate <= 0) throw new Error("Invalid Frankfurter USD/ZAR rate");
+          return rate;
+        });
+      },
+      function () {
+        return requestJson("https://open.er-api.com/v6/latest/USD").then(function (res) {
+          var rate = res && res.rates && number(res.rates.ZAR);
+          if (!Number.isFinite(rate) || rate <= 0) throw new Error("Invalid ExchangeRate-API USD/ZAR rate");
+          return rate;
+        });
+      }
+    ];
+
+    var idx = 0;
+    function next(lastError) {
+      if (idx >= attempts.length) {
+        return Promise.reject(lastError || new Error("USD/ZAR opening rate unavailable"));
+      }
+      var attempt = attempts[idx++];
+      return attempt().then(function (rate) {
+        saveUsdZarDailyCache(rate, nowMs, storageObj);
+        return Number(rate);
+      }).catch(function (err) {
+        return next(err);
+      });
+    }
+    return next();
+  }
+
+  function summarizePortfolio(entries, marketData, extraPrices, assetsList, usdZarRate) {
     var list = Array.isArray(entries) ? entries : [];
     var mData = marketData || {};
     var extras = extraPrices || {};
+    var fxRate = Number.isFinite(number(usdZarRate)) && number(usdZarRate) > 0 ? number(usdZarRate) : null;
     var byTicker = {};
     var order = [];
     list.forEach(function (rawEntry) {
@@ -1139,6 +1256,7 @@
         ? knownPrice
         : (Number.isFinite(extras[ticker]) && extras[ticker] > 0 ? extras[ticker] : null);
       var currentValue = currentPrice !== null ? item.amount * currentPrice : null;
+      var randValue = currentValue !== null && fxRate !== null ? currentValue * fxRate : null;
       if (currentValue !== null) {
         totalCurrentValue += currentValue;
         hasAnyValue = true;
@@ -1151,13 +1269,16 @@
         amount: Number(item.amount.toFixed(8)),
         totalCost: Number(item.totalCost.toFixed(2)),
         currentPrice: currentPrice,
-        currentValue: currentValue
+        currentValue: currentValue,
+        randValue: randValue
       };
     });
 
     return {
       rows: rows,
+      usdZarRate: fxRate,
       totalCurrentValue: hasAnyValue ? totalCurrentValue : null,
+      totalRandValue: hasAnyValue && fxRate !== null ? totalCurrentValue * fxRate : null,
       totalCost: totalCost
     };
   }
@@ -1167,26 +1288,32 @@
     COMMON_CRYPTO_NAMES: COMMON_CRYPTO_NAMES,
     MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
     PORTFOLIO_COOKIE_KEY: PORTFOLIO_COOKIE_KEY,
+    USD_ZAR_CACHE_KEY: USD_ZAR_CACHE_KEY,
     assetIconText: assetIconText,
     build3dPieSvg: build3dPieSvg,
     buildMoneyMarketPayload: buildMoneyMarketPayload,
     calculateIndicators: calculateIndicators,
     cryptoLatestPrice: cryptoLatestPrice,
+    currentDayKey: currentDayKey,
     currentPriceClass: currentPriceClass,
     displayPercent: displayPercent,
     fetchMarketSnapshot: fetchMarketSnapshot,
     fetchPortfolioPrices: fetchPortfolioPrices,
+    fetchUsdZarOpeningRate: fetchUsdZarOpeningRate,
     formatPrice: formatPrice,
     ma200ValueClass: ma200ValueClass,
     normalizePortfolioEntry: normalizePortfolioEntry,
     parseMoneywebGraph: parseMoneywebGraph,
     parsePortfolioCsv: parsePortfolioCsv,
     parseStooqCsv: parseStooqCsv,
+    parseUsdZarYahooOpen: parseUsdZarYahooOpen,
     parseYahooChart: parseYahooChart,
     percentBelowHigh: percentBelowHigh,
     percentClass: percentClass,
     readPortfolioCookie: readPortfolioCookie,
+    readUsdZarDailyCache: readUsdZarDailyCache,
     resolveCoinName: resolveCoinName,
+    saveUsdZarDailyCache: saveUsdZarDailyCache,
     sentiment: sentiment,
     serializePortfolioCsv: serializePortfolioCsv,
     summarizePortfolio: summarizePortfolio,

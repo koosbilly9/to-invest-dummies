@@ -83,6 +83,7 @@ export interface AssetRowView {
 }
 
 export interface PortfolioEntry {
+  id?: number;
   date: string;
   exchange: string;
   ticker: string;
@@ -98,6 +99,7 @@ export interface PortfolioSummaryRowView {
   amountText: string;
   currentPriceText: string;
   currentValueText: string;
+  randValueText: string;
 }
 
 @Component({
@@ -264,10 +266,7 @@ export interface PortfolioSummaryRowView {
                 id="portfolio-panel-summary"
                 aria-labelledby="portfolio-tab-summary"
                 [attr.tabindex]="activePortfolioTab() === 'summary' ? 0 : null"
-                [attr.hidden]="
-                  activePortfolioTab() === 'summary' ? null : 'until-found'
-                "
-                (beforematch)="selectPortfolioTab('summary')"
+                [hidden]="activePortfolioTab() !== 'summary'"
               >
                 <div class="tabpanel-body">
                   <div
@@ -283,6 +282,7 @@ export interface PortfolioSummaryRowView {
                           <th scope="col">Ticker</th>
                           <th scope="col">Amount</th>
                           <th scope="col">Current value</th>
+                          <th scope="col">Rand value</th>
                         </tr>
                       </thead>
                       <tbody id="portfolio-summary-rows">
@@ -317,14 +317,31 @@ export interface PortfolioSummaryRowView {
                             <td class="value portfolio-val">
                               {{ item.currentValueText }}
                             </td>
+                            <td class="value portfolio-val">
+                              {{ item.randValueText }}
+                            </td>
                           </tr>
                         }
                       </tbody>
                       <tfoot>
                         <tr class="portfolio-total-row">
-                          <th scope="row" colspan="3">Total current value</th>
+                          <th scope="row" colspan="3">
+                            Total current value
+                            @if (portfolioSummaryView().usdZarRateText) {
+                              <span class="asset-sub">
+                                · Daily opening USD/ZAR:
+                                {{ portfolioSummaryView().usdZarRateText }}
+                              </span>
+                            }
+                          </th>
                           <td class="value portfolio-val" id="portfolio-total">
                             {{ portfolioSummaryView().totalCurrentValueText }}
+                          </td>
+                          <td
+                            class="value portfolio-val"
+                            id="portfolio-total-zar"
+                          >
+                            {{ portfolioSummaryView().totalRandValueText }}
                           </td>
                         </tr>
                       </tfoot>
@@ -337,10 +354,7 @@ export interface PortfolioSummaryRowView {
                 role="tabpanel"
                 id="portfolio-panel-edit"
                 aria-labelledby="portfolio-tab-edit"
-                [attr.hidden]="
-                  activePortfolioTab() === 'edit' ? null : 'until-found'
-                "
-                (beforematch)="selectPortfolioTab('edit')"
+                [hidden]="activePortfolioTab() !== 'edit'"
               >
                 <div class="tabpanel-body">
                   <div
@@ -362,7 +376,7 @@ export interface PortfolioSummaryRowView {
                       <tbody id="portfolio-edit-rows">
                         @for (
                           row of editablePortfolio();
-                          track $index;
+                          track row.id ?? $index;
                           let i = $index
                         ) {
                           <tr>
@@ -663,6 +677,7 @@ export interface PortfolioSummaryRowView {
 export class AppComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly core = getCore();
+  private nextRowId = 1;
 
   readonly assets: AssetConfig[] = this.core.ASSETS as AssetConfig[];
   readonly loading = signal<boolean>(true);
@@ -676,6 +691,7 @@ export class AppComponent implements OnInit {
   readonly savedPortfolio = signal<PortfolioEntry[]>([]);
   readonly editablePortfolio = signal<PortfolioEntry[]>([]);
   readonly extraPortfolioPrices = signal<Record<string, number>>({});
+  readonly usdZarOpeningRate = signal<number | null>(null);
   readonly portfolioVisible = signal<boolean>(false);
   readonly activePortfolioTab = signal<'summary' | 'edit'>('summary');
   readonly portfolioNotice = signal<string>('');
@@ -686,15 +702,19 @@ export class AppComponent implements OnInit {
   readonly portfolioSummaryView = computed<{
     rows: PortfolioSummaryRowView[];
     totalCurrentValueText: string;
+    totalRandValueText: string;
+    usdZarRateText: string;
   }>(() => {
     const entries = this.savedPortfolio();
     const mData = this.marketData();
     const extraPrices = this.extraPortfolioPrices();
+    const usdZar = this.usdZarOpeningRate();
     const summary = this.core.summarizePortfolio(
       entries,
       mData,
       extraPrices,
-      this.assets
+      this.assets,
+      usdZar
     );
     const shortListKeys = new Set(
       this.assets.map((a) => a.key.toUpperCase())
@@ -713,12 +733,21 @@ export class AppComponent implements OnInit {
       currentValueText: Number.isFinite(row.currentValue)
         ? this.core.formatPrice(row.currentValue, 'USD')
         : '—',
+      randValueText: Number.isFinite(row.randValue)
+        ? this.core.formatPrice(row.randValue, 'ZAR')
+        : '—',
     }));
     return {
       rows,
       totalCurrentValueText: Number.isFinite(summary.totalCurrentValue)
         ? this.core.formatPrice(summary.totalCurrentValue, 'USD')
         : '—',
+      totalRandValueText: Number.isFinite(summary.totalRandValue)
+        ? this.core.formatPrice(summary.totalRandValue, 'ZAR')
+        : '—',
+      usdZarRateText: Number.isFinite(summary.usdZarRate)
+        ? this.core.formatPrice(summary.usdZarRate, 'ZAR')
+        : '',
     };
   });
 
@@ -813,11 +842,16 @@ export class AppComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const cachedRate = this.core.readUsdZarDailyCache();
+    if (Number.isFinite(cachedRate)) {
+      this.usdZarOpeningRate.set(cachedRate);
+    }
     const cookieEntries = this.core.readPortfolioCookie();
     if (Array.isArray(cookieEntries) && cookieEntries.length > 0) {
       this.savedPortfolio.set(cookieEntries);
       this.editablePortfolio.set(this.cloneEntries(cookieEntries));
     }
+    this.ensureUsdZarOpeningRate();
     this.refresh(false);
   }
 
@@ -907,6 +941,7 @@ export class AppComponent implements OnInit {
     this.editablePortfolio.update((rows) => [
       ...rows,
       {
+        id: this.nextRowId++,
         date: today,
         exchange: 'Binance',
         ticker: 'BTC',
@@ -917,16 +952,46 @@ export class AppComponent implements OnInit {
   }
 
   removeEditableRow(index: number): void {
-    this.editablePortfolio.update((rows) =>
-      rows.filter((_, idx) => idx !== index)
+    const updatedRows = this.editablePortfolio().filter(
+      (_, idx) => idx !== index
     );
+    this.editablePortfolio.set(updatedRows);
+
+    if (!updatedRows.length) {
+      this.core.writePortfolioCookie([]);
+      this.savedPortfolio.set([]);
+      this.portfolioVisible.set(false);
+      this.portfolioNotice.set(
+        'Removed last portfolio row and cleared cookie.'
+      );
+      return;
+    }
+
+    try {
+      const validated: PortfolioEntry[] = updatedRows.map((row, idx) =>
+        this.core.normalizePortfolioEntry(row, idx + 1)
+      );
+      this.core.writePortfolioCookie(validated);
+      this.savedPortfolio.set(validated);
+      this.portfolioNotice.set(
+        `Removed row ${index + 1} and saved ${validated.length} remaining row${validated.length === 1 ? '' : 's'} to cookie.`
+      );
+    } catch {
+      this.portfolioNotice.set(
+        `Removed row ${index + 1}. Click "Save to cookie" once remaining rows are valid.`
+      );
+    }
   }
 
   async saveEditedPortfolio(): Promise<void> {
     try {
       const rawRows = this.editablePortfolio();
       if (!rawRows.length) {
-        throw new Error('Add at least one portfolio row before saving');
+        this.core.writePortfolioCookie([]);
+        this.savedPortfolio.set([]);
+        this.portfolioVisible.set(false);
+        this.portfolioNotice.set('Cleared portfolio from cookie.');
+        return;
       }
       const validated: PortfolioEntry[] = rawRows.map((row, index) =>
         this.core.normalizePortfolioEntry(row, index + 1)
@@ -999,9 +1064,21 @@ export class AppComponent implements OnInit {
     this.activeSlice.set(null);
   }
 
+  private async ensureUsdZarOpeningRate(): Promise<void> {
+    try {
+      const rate = await this.core.fetchUsdZarOpeningRate();
+      if (Number.isFinite(rate) && rate > 0) {
+        this.usdZarOpeningRate.set(rate);
+      }
+    } catch (error) {
+      console.warn('Could not fetch daily USD/ZAR opening rate:', error);
+    }
+  }
+
   private async refreshExtraPortfolioPrices(
     entries: PortfolioEntry[]
   ): Promise<void> {
+    await this.ensureUsdZarOpeningRate();
     if (!entries.length) return;
     try {
       const prices = await this.core.fetchPortfolioPrices(
@@ -1017,7 +1094,7 @@ export class AppComponent implements OnInit {
   }
 
   private cloneEntries(entries: PortfolioEntry[]): PortfolioEntry[] {
-    return entries.map((e) => ({ ...e }));
+    return entries.map((e) => ({ ...e, id: this.nextRowId++ }));
   }
 
   private findSliceName(target: EventTarget | null): string | null {

@@ -6,11 +6,13 @@ const require = createRequire(import.meta.url);
 const {
   ASSETS,
   PORTFOLIO_COOKIE_KEY,
+  USD_ZAR_CACHE_KEY,
   assetIconText,
   build3dPieSvg,
   buildMoneyMarketPayload,
   calculateIndicators,
   fetchPortfolioPrices,
+  fetchUsdZarOpeningRate,
   parseMoneywebGraph,
   parsePortfolioCsv,
   parseStooqCsv,
@@ -20,6 +22,7 @@ const {
   currentPriceClass,
   ma200ValueClass,
   readPortfolioCookie,
+  readUsdZarDailyCache,
   sentiment,
   serializePortfolioCsv,
   summarizePortfolio,
@@ -213,7 +216,7 @@ test("summarizes portfolio holdings and fetches latest price for unlisted ticker
     const extraPrices = await fetchPortfolioPrices(entries, marketData);
     assert.deepEqual(extraPrices, { SOL: 210.5 });
 
-    const summary = summarizePortfolio(entries, marketData, extraPrices, ASSETS);
+    const summary = summarizePortfolio(entries, marketData, extraPrices, ASSETS, 18.2);
     assert.equal(summary.rows.length, 2);
     assert.deepEqual(summary.rows[0], {
       name: "Bitcoin",
@@ -223,6 +226,7 @@ test("summarizes portfolio holdings and fetches latest price for unlisted ticker
       totalCost: 67500,
       currentPrice: 90000,
       currentValue: 90000,
+      randValue: 1638000,
     });
     assert.deepEqual(summary.rows[1], {
       name: "Solana",
@@ -232,8 +236,61 @@ test("summarizes portfolio holdings and fetches latest price for unlisted ticker
       totalCost: 1400,
       currentPrice: 210.5,
       currentValue: 2105,
+      randValue: 38311,
     });
     assert.equal(summary.totalCurrentValue, 92105);
+    assert.equal(summary.totalRandValue, 1676311);
+    assert.equal(summary.usdZarRate, 18.2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("fetches USD/ZAR market opening exchange rate, caches it for the day, and reuses it on the same day", async () => {
+  const storeMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => storeMap.set(k, v),
+  };
+  const day1Ms = new Date(2026, 10, 30, 8, 30, 0).getTime();
+  const day1LaterMs = new Date(2026, 10, 30, 18, 45, 0).getTime();
+  const day2Ms = new Date(2026, 11, 1, 9, 0, 0).getTime();
+
+  let fetchCalls = 0;
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      fetchCalls++;
+      return new Response(
+        JSON.stringify({
+          chart: {
+            result: [
+              {
+                meta: { regularMarketOpen: fetchCalls === 1 ? 18.05 : 18.42 },
+                indicators: { quote: [{ open: [17.95, fetchCalls === 1 ? 18.05 : 18.42] }] },
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const rate1 = await fetchUsdZarOpeningRate({ nowMs: day1Ms, storage: fakeStorage });
+    assert.equal(rate1, 18.05);
+    assert.equal(fetchCalls, 1);
+    assert.equal(readUsdZarDailyCache(day1LaterMs, fakeStorage), 18.05);
+
+    // Same day later: reuses cached daily opening rate without calling fetch
+    const rateSameDay = await fetchUsdZarOpeningRate({ nowMs: day1LaterMs, storage: fakeStorage });
+    assert.equal(rateSameDay, 18.05);
+    assert.equal(fetchCalls, 1);
+
+    // Next day: cache expires for new calendar day and fetches fresh opening rate
+    const rateNextDay = await fetchUsdZarOpeningRate({ nowMs: day2Ms, storage: fakeStorage });
+    assert.equal(rateNextDay, 18.42);
+    assert.equal(fetchCalls, 2);
+    assert.ok(storeMap.has(USD_ZAR_CACHE_KEY));
   } finally {
     globalThis.fetch = originalFetch;
   }
