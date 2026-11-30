@@ -10,7 +10,15 @@
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
+  var PREDICTIONS_CACHE_KEY = "invest-dummies-predictions-v1";
+  var TOP_CRYPTO_KEYS = ["BTC", "ETH", "XRP"];
+  var CRYPTO_PREDICTION_PROFILES = {
+    BTC: { drift: 0.24, vol: 0.52 },
+    ETH: { drift: 0.22, vol: 0.62 },
+    XRP: { drift: 0.20, vol: 0.72 }
+  };
   var memoryUsdZarCache = null;
+  var memoryPredictionsCache = null;
   var COMMON_CRYPTO_NAMES = {
     BTC: "Bitcoin",
     ETH: "Ethereum",
@@ -713,6 +721,12 @@
   function fetchMarketSnapshot(forceRefresh) {
     var cached = !forceRefresh ? readCache() : null;
     if (cached) {
+      if (!cached.data.predictions) {
+        cached.data.predictions = evaluatePredictionsOnPriceCheck(cached.data, {
+          nowMs: cached.time,
+          isCachedRead: true
+        });
+      }
       return Promise.resolve({
         data: cached.data,
         timestamp: cached.time,
@@ -722,10 +736,14 @@
     }
 
     var data = {};
+    var workerPredictions = null;
     var errors = [];
     return Promise.all([
       workerJson("/listings").then(function (response) {
         if (!response || !Array.isArray(response.data)) throw new Error("CoinMarketCap listings were invalid");
+        if (response.predictions && response.predictions.assets) {
+          workerPredictions = response.predictions.assets;
+        }
         var lookup = {};
         response.data.forEach(function (coin) {
           lookup[String(coin.symbol).toUpperCase()] = coin;
@@ -794,6 +812,10 @@
       })
     ]).then(function () {
       var now = Date.now();
+      data.predictions = evaluatePredictionsOnPriceCheck(data, {
+        nowMs: now,
+        workerPredictions: workerPredictions
+      });
       var cacheable = ASSETS.filter(function (asset) {
         return asset.type !== "fund";
       }).every(function (asset) {
@@ -1283,20 +1305,182 @@
     };
   }
 
+  function calculateCryptoPrediction(assetKey, indicators, workerAssetPred) {
+    var upper = String(assetKey || "").trim().toUpperCase();
+    var ind = indicators || {};
+    var current = Number.isFinite(number(ind.current)) && number(ind.current) > 0
+      ? number(ind.current)
+      : (workerAssetPred && Number.isFinite(number(workerAssetPred.spotPrice)) ? number(workerAssetPred.spotPrice) : NaN);
+    if (!Number.isFinite(current) || current <= 0) return null;
+
+    var ma200 = Number.isFinite(number(ind.ma200)) && number(ind.ma200) > 0 ? number(ind.ma200) : current;
+    var high5y = Number.isFinite(number(ind.high)) && number(ind.high) > 0 ? number(ind.high) : current;
+    var low5y = Number.isFinite(number(ind.low)) && number(ind.low) > 0 ? number(ind.low) : current * 0.35;
+    var cycle = ind.cycle || (current >= ma200 ? "Bull" : "Bear");
+    var baseAnchor = 0.7 * current + 0.3 * ma200;
+    var profile = CRYPTO_PREDICTION_PROFILES[upper] || { drift: 0.20, vol: 0.65 };
+    var g = profile.drift;
+    var v = profile.vol;
+
+    var bear1y = Math.max(low5y * 0.85, baseAnchor * Math.exp(0.15 * g - 0.75 * v));
+    var bear3y = Math.max(low5y * 0.95, baseAnchor * Math.exp(0.85 * g - 0.95 * v));
+    var bear5y = Math.max(low5y * 1.10, baseAnchor * Math.exp(1.75 * g - 1.10 * v));
+    var bull1y = Math.max(current * 1.15, baseAnchor * Math.exp(1.0 * g + 0.65 * v));
+    var bull3y = Math.max(high5y * 1.10, baseAnchor * Math.exp(2.4 * g + 0.95 * v));
+    var bull5y = Math.max(high5y * 1.35, baseAnchor * Math.exp(3.8 * g + 1.20 * v));
+
+    function pctChange(target) {
+      return Number((((target - current) / current) * 100).toFixed(2));
+    }
+
+    return {
+      key: upper,
+      name: resolveCoinName(upper, ASSETS),
+      current: current,
+      ma200: ma200,
+      cycle: cycle,
+      bear1y: Number(bear1y.toFixed(6)),
+      bear1yPct: pctChange(bear1y),
+      bear3y: Number(bear3y.toFixed(6)),
+      bear3yPct: pctChange(bear3y),
+      bear5y: Number(bear5y.toFixed(6)),
+      bear5yPct: pctChange(bear5y),
+      bull1y: Number(bull1y.toFixed(6)),
+      bull1yPct: pctChange(bull1y),
+      bull3y: Number(bull3y.toFixed(6)),
+      bull3yPct: pctChange(bull3y),
+      bull5y: Number(bull5y.toFixed(6)),
+      bull5yPct: pctChange(bull5y)
+    };
+  }
+
+  function readPredictionsSnapshot(storageObj) {
+    var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (store && typeof store.getItem === "function") {
+      try {
+        var raw = store.getItem(PREDICTIONS_CACHE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.assets && typeof parsed.assets === "object") {
+            return parsed;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not read predictions snapshot:", err);
+      }
+    }
+    return memoryPredictionsCache;
+  }
+
+  function savePredictionsSnapshot(snapshot, storageObj) {
+    memoryPredictionsCache = snapshot;
+    var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (store && typeof store.setItem === "function") {
+      try {
+        store.setItem(PREDICTIONS_CACHE_KEY, JSON.stringify(snapshot));
+      } catch (err) {
+        console.warn("Could not save predictions snapshot:", err);
+      }
+    }
+  }
+
+  function evaluatePredictionsOnPriceCheck(marketData, options) {
+    var opts = options || {};
+    var mData = marketData || {};
+    var nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+    var workerPreds = opts.workerPredictions || {};
+    var prevSnapshot = readPredictionsSnapshot(opts.storage);
+    var prevAssets = (prevSnapshot && prevSnapshot.assets) || {};
+
+    var rows = [];
+    var nextAssets = {};
+    var changedCount = 0;
+
+    TOP_CRYPTO_KEYS.forEach(function (key) {
+      var record = mData[key] || {};
+      var pred = calculateCryptoPrediction(key, record.indicators, workerPreds[key]);
+      if (!pred) return;
+
+      var prev = prevAssets[key];
+      var diff = {
+        isInitial: !prev,
+        changed: false,
+        priceDelta: 0,
+        priceDeltaPct: 0,
+        bear1yDelta: 0,
+        bull1yDelta: 0,
+        bull5yDelta: 0,
+        cycleChanged: false,
+        previousCycle: prev ? prev.cycle : null
+      };
+
+      if (prev && Number.isFinite(prev.current) && prev.current > 0) {
+        var priceDelta = pred.current - prev.current;
+        var priceDeltaPct = ((pred.current - prev.current) / prev.current) * 100;
+        var bear1yDelta = pred.bear1y - prev.bear1y;
+        var bull1yDelta = pred.bull1y - prev.bull1y;
+        var bull5yDelta = pred.bull5y - prev.bull5y;
+        var cycleChanged = !!(prev.cycle && pred.cycle && prev.cycle !== pred.cycle);
+        var hasPriceShift = Math.abs(priceDeltaPct) >= 0.005 || Math.abs(bull1yDelta) >= 0.005 || cycleChanged;
+
+        if (hasPriceShift) {
+          diff = {
+            isInitial: false,
+            changed: true,
+            priceDelta: Number(priceDelta.toFixed(6)),
+            priceDeltaPct: Number(priceDeltaPct.toFixed(2)),
+            bear1yDelta: Number(bear1yDelta.toFixed(6)),
+            bull1yDelta: Number(bull1yDelta.toFixed(6)),
+            bull5yDelta: Number(bull5yDelta.toFixed(6)),
+            cycleChanged: cycleChanged,
+            previousCycle: prev.cycle
+          };
+          changedCount++;
+        } else if (prev.lastDiff && prev.lastDiff.changed && opts.isCachedRead) {
+          diff = prev.lastDiff;
+          changedCount++;
+        }
+      }
+
+      var enriched = Object.assign({}, pred, { lastDiff: diff });
+      rows.push(enriched);
+      nextAssets[key] = enriched;
+    });
+
+    var result = {
+      checkedAt: new Date(nowMs).toISOString(),
+      previousCheckedAt: prevSnapshot ? prevSnapshot.checkedAt : null,
+      changedCount: changedCount,
+      rows: rows,
+      assets: nextAssets
+    };
+
+    if (!opts.isCachedRead || !prevSnapshot) {
+      savePredictionsSnapshot(result, opts.storage);
+    }
+
+    return result;
+  }
+
   var api = {
     ASSETS: ASSETS,
     COMMON_CRYPTO_NAMES: COMMON_CRYPTO_NAMES,
+    CRYPTO_PREDICTION_PROFILES: CRYPTO_PREDICTION_PROFILES,
     MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
     PORTFOLIO_COOKIE_KEY: PORTFOLIO_COOKIE_KEY,
+    PREDICTIONS_CACHE_KEY: PREDICTIONS_CACHE_KEY,
+    TOP_CRYPTO_KEYS: TOP_CRYPTO_KEYS,
     USD_ZAR_CACHE_KEY: USD_ZAR_CACHE_KEY,
     assetIconText: assetIconText,
     build3dPieSvg: build3dPieSvg,
     buildMoneyMarketPayload: buildMoneyMarketPayload,
+    calculateCryptoPrediction: calculateCryptoPrediction,
     calculateIndicators: calculateIndicators,
     cryptoLatestPrice: cryptoLatestPrice,
     currentDayKey: currentDayKey,
     currentPriceClass: currentPriceClass,
     displayPercent: displayPercent,
+    evaluatePredictionsOnPriceCheck: evaluatePredictionsOnPriceCheck,
     fetchMarketSnapshot: fetchMarketSnapshot,
     fetchPortfolioPrices: fetchPortfolioPrices,
     fetchUsdZarOpeningRate: fetchUsdZarOpeningRate,
@@ -1311,8 +1495,10 @@
     percentBelowHigh: percentBelowHigh,
     percentClass: percentClass,
     readPortfolioCookie: readPortfolioCookie,
+    readPredictionsSnapshot: readPredictionsSnapshot,
     readUsdZarDailyCache: readUsdZarDailyCache,
     resolveCoinName: resolveCoinName,
+    savePredictionsSnapshot: savePredictionsSnapshot,
     saveUsdZarDailyCache: saveUsdZarDailyCache,
     sentiment: sentiment,
     serializePortfolioCsv: serializePortfolioCsv,

@@ -102,6 +102,30 @@ export interface PortfolioSummaryRowView {
   randValueText: string;
 }
 
+export interface PredictionRowView {
+  key: string;
+  name: string;
+  iconText: string;
+  currentText: string;
+  cycleText: string;
+  cycleClass: string;
+  bear1yText: string;
+  bear1yPctText: string;
+  bear3yText: string;
+  bear3yPctText: string;
+  bear5yText: string;
+  bear5yPctText: string;
+  bull1yText: string;
+  bull1yPctText: string;
+  bull3yText: string;
+  bull3yPctText: string;
+  bull5yText: string;
+  bull5yPctText: string;
+  deltaBadgeText: string;
+  deltaSubText: string;
+  deltaClass: string;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -598,6 +622,132 @@ export interface PortfolioSummaryRowView {
             </span>
           </div>
         </section>
+
+        <section
+          class="board"
+          id="predictions-board"
+          aria-labelledby="predictions-heading"
+        >
+          <div class="board-head">
+            <div>
+              <h2 id="predictions-heading">
+                Top 3 crypto bear &amp; bull price predictions
+              </h2>
+              <div class="asset-sub">
+                1-year, 3-year, and 5-year quantile &amp; cycle-channel
+                projections anchored to live price, MA 200 Dy, and 5-year
+                volatility
+              </div>
+            </div>
+            <div class="updated" id="predictions-updated" role="status">
+              {{ predictionsStatusText() }}
+            </div>
+          </div>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-labelledby="predictions-heading"
+          >
+            <table class="predictions-table">
+              <thead>
+                <tr>
+                  <th scope="col">Asset</th>
+                  <th scope="col">1Y Bear</th>
+                  <th scope="col">3Y Bear</th>
+                  <th scope="col">5Y Bear</th>
+                  <th scope="col">1Y Bull</th>
+                  <th scope="col">3Y Bull</th>
+                  <th scope="col">5Y Bull</th>
+                  <th scope="col">Worker Check &Delta;</th>
+                </tr>
+              </thead>
+              <tbody id="predictions-rows">
+                @if (!hasLoaded()) {
+                  <tr>
+                    <td colspan="8" class="message">
+                      Calculating 1Y, 3Y, and 5Y bear &amp; bull predictions…
+                    </td>
+                  </tr>
+                } @else {
+                  @for (pred of predictionRows(); track pred.key) {
+                    <tr>
+                      <td>
+                        <div class="asset">
+                          <span class="coin-icon">{{ pred.iconText }}</span>
+                          <div>
+                            <div class="asset-name">{{ pred.name }}</div>
+                            <div class="asset-sub">
+                              {{ pred.key }} · Now {{ pred.currentText }} ·
+                              <span [class]="pred.cycleClass">{{
+                                pred.cycleText
+                              }}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price negative">
+                          {{ pred.bear1yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bear1yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price negative">
+                          {{ pred.bear3yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bear3yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price negative">
+                          {{ pred.bear5yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bear5yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price positive">
+                          {{ pred.bull1yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bull1yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price positive">
+                          {{ pred.bull3yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bull3yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <div class="pred-price positive">
+                          {{ pred.bull5yText }}
+                        </div>
+                        <div class="asset-sub">{{ pred.bull5yPctText }}</div>
+                      </td>
+                      <td class="value">
+                        <span class="sentiment" [class]="pred.deltaClass">
+                          {{ pred.deltaBadgeText }}
+                        </span>
+                        @if (pred.deltaSubText) {
+                          <div class="asset-sub">{{ pred.deltaSubText }}</div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="legend" aria-label="Prediction model notes">
+            <span>
+              <i class="dot red" aria-hidden="true"></i> Bear targets:
+              historical downside drawdown &amp; 5y support quantiles
+            </span>
+            <span>
+              <i class="dot" aria-hidden="true"></i> Bull targets: historical
+              log-drift &amp; cycle expansion quantiles
+            </span>
+          </div>
+        </section>
+
         <section class="board" aria-labelledby="money-market-heading">
           <div class="board-head">
             <div>
@@ -839,6 +989,94 @@ export class AppComponent implements OnInit {
   readonly pieSvgHtml = computed<SafeHtml>(() => {
     const svgMarkup = this.core.build3dPieSvg(this.moneyMarket());
     return this.sanitizer.bypassSecurityTrustHtml(svgMarkup);
+  });
+
+  readonly predictionsPayload = computed<any>(() => {
+    const data = this.marketData();
+    if (data && data['predictions'] && Array.isArray(data['predictions'].rows)) {
+      return data['predictions'];
+    }
+    if (typeof this.core.evaluatePredictionsOnPriceCheck === 'function') {
+      return this.core.evaluatePredictionsOnPriceCheck(data, {
+        isCachedRead: true,
+      });
+    }
+    return { rows: [], changedCount: 0, checkedAt: null };
+  });
+
+  readonly predictionsStatusText = computed(() => {
+    if (!this.hasLoaded()) {
+      return 'Checking Worker price targets…';
+    }
+    const payload = this.predictionsPayload();
+    const changed = Number(payload?.changedCount || 0);
+    if (changed > 0) {
+      return `${changed} crypto target${changed === 1 ? '' : 's'} shifted on latest Worker check`;
+    }
+    return 'Synced with latest Worker price check';
+  });
+
+  readonly predictionRows = computed<PredictionRowView[]>(() => {
+    const payload = this.predictionsPayload();
+    const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+    const formatSignedPct = (pct: number) =>
+      !Number.isFinite(pct)
+        ? '—'
+        : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+
+    return rows.map((row: any) => {
+      const diff = row.lastDiff || {};
+      let deltaBadgeText = 'No change';
+      let deltaClass = 'pill-neutral';
+      let deltaSubText = 'Unchanged since last check';
+
+      if (diff.isInitial) {
+        deltaBadgeText = 'Baseline set';
+        deltaClass = 'pill-neutral';
+        deltaSubText = 'Tracking next Worker check';
+      } else if (diff.changed) {
+        const up = diff.priceDeltaPct >= 0;
+        const sign = up ? '+' : '';
+        deltaBadgeText = `${up ? '▲' : '▼'} ${sign}${Number(diff.priceDeltaPct).toFixed(2)}%`;
+        deltaClass = up ? 'pill-positive' : 'pill-negative';
+        const bull1yShift = Number(diff.bull1yDelta);
+        const shiftText = Number.isFinite(bull1yShift)
+          ? `1Y Bull ${bull1yShift >= 0 ? '+' : '-'}${this.core.formatPrice(Math.abs(bull1yShift), 'USD')}`
+          : '';
+        deltaSubText = diff.cycleChanged
+          ? `Cycle flipped ${diff.previousCycle} → ${row.cycle}`
+          : shiftText;
+      }
+
+      return {
+        key: row.key,
+        name: row.name,
+        iconText: this.core.assetIconText(row.key),
+        currentText: this.core.formatPrice(row.current, 'USD'),
+        cycleText: row.cycle || '—',
+        cycleClass:
+          row.cycle === 'Bull'
+            ? 'positive'
+            : row.cycle === 'Bear'
+              ? 'negative'
+              : '',
+        bear1yText: this.core.formatPrice(row.bear1y, 'USD'),
+        bear1yPctText: formatSignedPct(row.bear1yPct),
+        bear3yText: this.core.formatPrice(row.bear3y, 'USD'),
+        bear3yPctText: formatSignedPct(row.bear3yPct),
+        bear5yText: this.core.formatPrice(row.bear5y, 'USD'),
+        bear5yPctText: formatSignedPct(row.bear5yPct),
+        bull1yText: this.core.formatPrice(row.bull1y, 'USD'),
+        bull1yPctText: formatSignedPct(row.bull1yPct),
+        bull3yText: this.core.formatPrice(row.bull3y, 'USD'),
+        bull3yPctText: formatSignedPct(row.bull3yPct),
+        bull5yText: this.core.formatPrice(row.bull5y, 'USD'),
+        bull5yPctText: formatSignedPct(row.bull5yPct),
+        deltaBadgeText,
+        deltaSubText,
+        deltaClass,
+      };
+    });
   });
 
   ngOnInit(): void {

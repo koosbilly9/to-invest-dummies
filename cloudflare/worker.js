@@ -13,10 +13,51 @@ const QS = "start=1&limit=50&convert=USD&sort=market_cap&sort_dir=desc";
 const CMC_BASE = "https://pro-api.coinmarketcap.com";
 const BINANCE_TICKER_URL = "https://data-api.binance.vision/api/v3/ticker/price";
 const CRYPTO_FALLBACK_COINS = [
-  { id: 1, name: "Bitcoin", symbol: "BTC", slug: "bitcoin", binanceSymbol: "BTCUSDT" },
-  { id: 1027, name: "Ethereum", symbol: "ETH", slug: "ethereum", binanceSymbol: "ETHUSDT" },
-  { id: 52, name: "XRP", symbol: "XRP", slug: "xrp", binanceSymbol: "XRPUSDT" },
+  { id: 1, name: "Bitcoin", symbol: "BTC", slug: "bitcoin", binanceSymbol: "BTCUSDT", drift: 0.24, vol: 0.52 },
+  { id: 1027, name: "Ethereum", symbol: "ETH", slug: "ethereum", binanceSymbol: "ETHUSDT", drift: 0.22, vol: 0.62 },
+  { id: 52, name: "XRP", symbol: "XRP", slug: "xrp", binanceSymbol: "XRPUSDT", drift: 0.20, vol: 0.72 },
 ];
+
+export function buildCryptoPredictions(listingsRows, now = new Date()) {
+  const bySymbol = new Map();
+  if (Array.isArray(listingsRows)) {
+    for (const coin of listingsRows) {
+      if (!coin || !coin.symbol) continue;
+      const sym = String(coin.symbol).toUpperCase();
+      const quote = coin.quote && !Array.isArray(coin.quote)
+        ? coin.quote.USD
+        : Array.isArray(coin.quote)
+          ? coin.quote.find((q) => q && q.symbol === "USD")
+          : null;
+      const price = quote && Number(quote.price);
+      if (Number.isFinite(price) && price > 0) {
+        bySymbol.set(sym, price);
+      }
+    }
+  }
+  const assets = {};
+  for (const meta of CRYPTO_FALLBACK_COINS) {
+    const price = bySymbol.get(meta.symbol);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const g = meta.drift;
+    const v = meta.vol;
+    assets[meta.symbol] = {
+      symbol: meta.symbol,
+      name: meta.name,
+      spotPrice: price,
+      bear1y: Number((price * Math.exp(0.15 * g - 0.75 * v)).toFixed(6)),
+      bear3y: Number((price * Math.exp(0.85 * g - 0.95 * v)).toFixed(6)),
+      bear5y: Number((price * Math.exp(1.75 * g - 1.10 * v)).toFixed(6)),
+      bull1y: Number((price * Math.exp(1.0 * g + 0.65 * v)).toFixed(6)),
+      bull3y: Number((price * Math.exp(2.4 * g + 0.95 * v)).toFixed(6)),
+      bull5y: Number((price * Math.exp(3.8 * g + 1.20 * v)).toFixed(6)),
+    };
+  }
+  return {
+    checkedAt: now.toISOString(),
+    assets,
+  };
+}
 const YAHOO_SYMBOLS = {
   sp500: "^GSPC",
   nasdaq100: "^NDX",
@@ -435,7 +476,7 @@ async function fetchBinanceFallbackListings() {
       quote: { USD: { price } },
     };
   });
-  return { data, source: "Binance" };
+  return { data, source: "Binance", predictions: buildCryptoPredictions(data) };
 }
 
 export default {
@@ -580,6 +621,21 @@ export default {
         status,
         errorHeaders,
       );
+    }
+
+    if (url.pathname === "/listings") {
+      try {
+        const cmcPayload = await upstream.json();
+        if (cmcPayload && Array.isArray(cmcPayload.data)) {
+          cmcPayload.predictions = buildCryptoPredictions(cmcPayload.data);
+        }
+        return jsonResponse(cmcPayload, 200, {
+          ...cors,
+          "Cache-Control": "public, max-age=300",
+        });
+      } catch (parseErr) {
+        console.error("Failed to attach predictions to CMC payload:", parseErr);
+      }
     }
 
     return new Response(upstream.body, {
