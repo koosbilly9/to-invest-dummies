@@ -141,7 +141,7 @@ export interface PortfolioSummaryRowView {
               (focus)="setTooltipOpen(true)"
               (blur)="setTooltipOpen(false)"
               (keydown.escape)="setTooltipOpen(false)"
-              (click)="csvFileInput.click()"
+              (click)="setTooltipOpen(false); csvFileInput.click()"
             >
               Upload CSV
             </button>
@@ -151,8 +151,6 @@ export interface PortfolioSummaryRowView {
               role="tooltip"
               class="csv-tooltip"
               [class.is-visible]="tooltipOpen()"
-              (mouseenter)="setTooltipOpen(true)"
-              (mouseleave)="setTooltipOpen(false)"
             >
               <div class="csv-tooltip-title">
                 Expected CSV columns &amp; example:

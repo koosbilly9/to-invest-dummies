@@ -71,11 +71,11 @@ header {
 .csv-tooltip {
   display: none;
   position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
+  inset: calc(100% + 8px) auto auto 0;
+  margin: 0;
   z-index: 40;
   width: max-content;
-  max-width: min(480px, 92vw);
+  max-width: min(460px, 90vw);
   padding: 12px 14px;
   border: 1px solid var(--green);
   border-radius: 14px;
@@ -83,12 +83,14 @@ header {
   color: var(--ink);
   box-shadow: var(--shadow);
   text-align: left;
+  pointer-events: none;
 }
 .csv-tooltip:is(:popover-open, .\:popover-open, .is-visible) {
   display: block;
 }
 @supports (position-area: block-end) {
   [popover].csv-tooltip:is(:popover-open, .\:popover-open) {
+    position: fixed;
     inset: auto;
     margin: 8px 0 0;
     position-area: block-end span-inline-end;
