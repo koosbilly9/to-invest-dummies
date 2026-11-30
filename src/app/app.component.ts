@@ -99,6 +99,7 @@ export interface PortfolioSummaryRowView {
   amountText: string;
   currentPriceText: string;
   currentValueText: string;
+  exchangeRateText: string;
   randValueText: string;
 }
 
@@ -303,9 +304,11 @@ export interface PredictionRowView {
                       <thead>
                         <tr>
                           <th scope="col">Coin name</th>
+                          <th scope="col">Current price</th>
                           <th scope="col">Ticker</th>
                           <th scope="col">Amount</th>
                           <th scope="col">Current value</th>
+                          <th scope="col">Exchange rate</th>
                           <th scope="col">Rand value</th>
                         </tr>
                       </thead>
@@ -324,23 +327,19 @@ export interface PredictionRowView {
                                   <div class="asset-name">{{ item.name }}</div>
                                   @if (item.isUnlisted) {
                                     <div class="asset-sub">
-                                      Portfolio-only live quote ({{
-                                        item.currentPriceText
-                                      }})
-                                    </div>
-                                  } @else {
-                                    <div class="asset-sub">
-                                      Live price {{ item.currentPriceText }}
+                                      Portfolio-only live quote
                                     </div>
                                   }
                                 </div>
                               </div>
                             </td>
+                            <td class="value">{{ item.currentPriceText }}</td>
                             <td class="value">{{ item.ticker }}</td>
                             <td class="value">{{ item.amountText }}</td>
                             <td class="value portfolio-val">
                               {{ item.currentValueText }}
                             </td>
+                            <td class="value">{{ item.exchangeRateText }}</td>
                             <td class="value portfolio-val">
                               {{ item.randValueText }}
                             </td>
@@ -349,17 +348,12 @@ export interface PredictionRowView {
                       </tbody>
                       <tfoot>
                         <tr class="portfolio-total-row">
-                          <th scope="row" colspan="3">
-                            Total current value
-                            @if (portfolioSummaryView().usdZarRateText) {
-                              <span class="asset-sub">
-                                · Daily opening USD/ZAR:
-                                {{ portfolioSummaryView().usdZarRateText }}
-                              </span>
-                            }
-                          </th>
+                          <th scope="row" colspan="4">Total current value</th>
                           <td class="value portfolio-val" id="portfolio-total">
                             {{ portfolioSummaryView().totalCurrentValueText }}
+                          </td>
+                          <td class="value">
+                            {{ portfolioSummaryView().usdZarRateText }}
                           </td>
                           <td
                             class="value portfolio-val"
@@ -869,6 +863,9 @@ export class AppComponent implements OnInit {
     const shortListKeys = new Set(
       this.assets.map((a) => a.key.toUpperCase())
     );
+    const exchangeRateText = Number.isFinite(summary.usdZarRate)
+      ? this.core.formatPrice(summary.usdZarRate, 'ZAR')
+      : '—';
     const rows: PortfolioSummaryRowView[] = summary.rows.map((row: any) => ({
       name: row.name,
       ticker: row.ticker,
@@ -879,10 +876,11 @@ export class AppComponent implements OnInit {
       }),
       currentPriceText: Number.isFinite(row.currentPrice)
         ? this.core.formatPrice(row.currentPrice, 'USD')
-        : 'price unavailable',
+        : '—',
       currentValueText: Number.isFinite(row.currentValue)
         ? this.core.formatPrice(row.currentValue, 'USD')
         : '—',
+      exchangeRateText,
       randValueText: Number.isFinite(row.randValue)
         ? this.core.formatPrice(row.randValue, 'ZAR')
         : '—',
@@ -895,9 +893,7 @@ export class AppComponent implements OnInit {
       totalRandValueText: Number.isFinite(summary.totalRandValue)
         ? this.core.formatPrice(summary.totalRandValue, 'ZAR')
         : '—',
-      usdZarRateText: Number.isFinite(summary.usdZarRate)
-        ? this.core.formatPrice(summary.usdZarRate, 'ZAR')
-        : '',
+      usdZarRateText: exchangeRateText,
     };
   });
 
