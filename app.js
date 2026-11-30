@@ -8,6 +8,43 @@
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
   var CACHE_KEY = "invest-dummies-market-v8";
   var CACHE_MS = 60 * 60 * 1000;
+  var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
+  var COMMON_CRYPTO_NAMES = {
+    BTC: "Bitcoin",
+    ETH: "Ethereum",
+    XRP: "XRP",
+    SOL: "Solana",
+    BNB: "BNB",
+    ADA: "Cardano",
+    DOGE: "Dogecoin",
+    DOT: "Polkadot",
+    AVAX: "Avalanche",
+    LINK: "Chainlink",
+    MATIC: "Polygon",
+    POL: "Polygon",
+    LTC: "Litecoin",
+    BCH: "Bitcoin Cash",
+    ATOM: "Cosmos",
+    UNI: "Uniswap",
+    XLM: "Stellar",
+    TRX: "TRON",
+    SHIB: "Shiba Inu",
+    TON: "Toncoin",
+    SUI: "Sui",
+    NEAR: "NEAR Protocol",
+    APT: "Aptos",
+    ARB: "Arbitrum",
+    OP: "Optimism",
+    PEPE: "Pepe",
+    HBAR: "Hedera",
+    ICP: "Internet Computer",
+    FIL: "Filecoin",
+    ETC: "Ethereum Classic",
+    AAVE: "Aave",
+    XMR: "Monero",
+    USDT: "Tether",
+    USDC: "USD Coin"
+  };
   var MONEY_MARKET_BASELINES = {
     fiat: 103.9,
     gold: 24.6,
@@ -845,24 +882,315 @@
     });
   }
 
+  function splitCsvLine(line) {
+    var result = [];
+    var current = "";
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === "," && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  function parseNumericField(raw) {
+    if (typeof raw === "number") return raw;
+    if (typeof raw !== "string") return NaN;
+    var cleaned = raw.replace(/[$,\s]/g, "").trim();
+    return number(cleaned);
+  }
+
+  function isPortfolioHeaderRow(cols) {
+    if (!Array.isArray(cols) || cols.length < 5) return false;
+    var c0 = String(cols[0] || "").toLowerCase();
+    var c2 = String(cols[2] || "").toLowerCase();
+    var c3 = String(cols[3] || "").toLowerCase();
+    return c0 === "date" || c2 === "ticker" || c3.indexOf("price") !== -1;
+  }
+
+  function normalizePortfolioEntry(entry, rowIndex) {
+    var label = rowIndex != null ? "Row " + rowIndex : "Portfolio entry";
+    if (!entry || typeof entry !== "object") {
+      throw new Error(label + " is invalid");
+    }
+    var date = String(entry.date != null ? entry.date : "").trim();
+    var exchange = String(entry.exchange != null ? entry.exchange : "").trim();
+    var ticker = String(entry.ticker != null ? entry.ticker : "").trim().toUpperCase();
+    var priceBought = parseNumericField(entry.priceBought);
+    var amountBought = parseNumericField(entry.amountBought);
+    if (!date) throw new Error(label + " is missing a date");
+    if (!exchange) throw new Error(label + " is missing an exchange");
+    if (!ticker || !/^[A-Z0-9._-]{1,15}$/.test(ticker)) {
+      throw new Error(label + " has an invalid ticker");
+    }
+    if (!Number.isFinite(priceBought) || priceBought < 0) {
+      throw new Error(label + " has an invalid $ price bought");
+    }
+    if (!Number.isFinite(amountBought) || amountBought <= 0) {
+      throw new Error(label + " has an invalid amount bought");
+    }
+    return {
+      date: date,
+      exchange: exchange,
+      ticker: ticker,
+      priceBought: priceBought,
+      amountBought: amountBought
+    };
+  }
+
+  function parsePortfolioCsv(csvText) {
+    if (typeof csvText !== "string" || !csvText.trim()) {
+      throw new Error("CSV file is empty");
+    }
+    var lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/);
+    var entries = [];
+    var checkedHeader = false;
+    for (var i = 0; i < lines.length; i++) {
+      var rawLine = lines[i].trim();
+      if (!rawLine) continue;
+      var cols = splitCsvLine(rawLine);
+      if (!checkedHeader) {
+        checkedHeader = true;
+        if (isPortfolioHeaderRow(cols)) continue;
+      }
+      if (cols.length < 5) {
+        throw new Error("Row " + (i + 1) + " must have 5 columns: date, exchange, ticker, $ price bought, amount bought");
+      }
+      entries.push(normalizePortfolioEntry({
+        date: cols[0],
+        exchange: cols[1],
+        ticker: cols[2],
+        priceBought: cols[3],
+        amountBought: cols[4]
+      }, i + 1));
+    }
+    if (!entries.length) {
+      throw new Error("CSV contains no portfolio rows");
+    }
+    return entries;
+  }
+
+  function escapeCsvCell(value) {
+    var str = String(value != null ? value : "");
+    if (/[",\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function serializePortfolioCsv(entries) {
+    if (!Array.isArray(entries)) throw new Error("Portfolio entries must be an array");
+    var normalized = entries.map(function (entry, idx) {
+      return normalizePortfolioEntry(entry, idx + 1);
+    });
+    var lines = ["date,exchange,ticker,$ price bought,amount bought"];
+    normalized.forEach(function (entry) {
+      lines.push([
+        escapeCsvCell(entry.date),
+        escapeCsvCell(entry.exchange),
+        escapeCsvCell(entry.ticker),
+        escapeCsvCell(entry.priceBought),
+        escapeCsvCell(entry.amountBought)
+      ].join(","));
+    });
+    return lines.join("\n");
+  }
+
+  function readPortfolioCookie(cookieSource) {
+    var rawCookie = typeof cookieSource === "string"
+      ? cookieSource
+      : (typeof document !== "undefined" && typeof document.cookie === "string" ? document.cookie : "");
+    if (!rawCookie) return [];
+    var parts = rawCookie.split(";");
+    var prefix = PORTFOLIO_COOKIE_KEY + "=";
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (part.indexOf(prefix) === 0) {
+        var encoded = part.slice(prefix.length);
+        if (!encoded) return [];
+        try {
+          var decoded = decodeURIComponent(encoded);
+          var parsed = JSON.parse(decoded);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.map(function (item, idx) {
+            return normalizePortfolioEntry(item, idx + 1);
+          });
+        } catch (err) {
+          try {
+            return parsePortfolioCsv(decodeURIComponent(encoded));
+          } catch (csvErr) {
+            console.warn("Could not parse portfolio cookie:", err);
+            return [];
+          }
+        }
+      }
+    }
+    return [];
+  }
+
+  function writePortfolioCookie(entries, targetDoc) {
+    if (!Array.isArray(entries)) throw new Error("Portfolio entries must be an array");
+    var normalized = entries.map(function (entry, idx) {
+      return normalizePortfolioEntry(entry, idx + 1);
+    });
+    var doc = targetDoc || (typeof document !== "undefined" ? document : null);
+    if (!normalized.length) {
+      var clearStr = PORTFOLIO_COOKIE_KEY + "=; path=/; max-age=0; SameSite=Lax";
+      if (doc) doc.cookie = clearStr;
+      return clearStr;
+    }
+    var encoded = encodeURIComponent(JSON.stringify(normalized));
+    if (encoded.length > 3800) {
+      throw new Error("Portfolio is too large to fit in a browser cookie (4 KB limit)");
+    }
+    var cookieStr = PORTFOLIO_COOKIE_KEY + "=" + encoded + "; path=/; max-age=31536000; SameSite=Lax";
+    if (doc) doc.cookie = cookieStr;
+    return cookieStr;
+  }
+
+  function resolveCoinName(ticker, assetsList) {
+    var upper = String(ticker || "").trim().toUpperCase();
+    var list = Array.isArray(assetsList) ? assetsList : ASSETS;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].key).toUpperCase() === upper) {
+        return list[i].name;
+      }
+    }
+    return COMMON_CRYPTO_NAMES[upper] || upper;
+  }
+
+  function fetchPortfolioPrices(entries, marketData) {
+    if (!Array.isArray(entries) || !entries.length) return Promise.resolve({});
+    var mData = marketData || {};
+    var missingTickers = [];
+    var seen = {};
+    entries.forEach(function (entry) {
+      var ticker = String(entry && entry.ticker || "").trim().toUpperCase();
+      if (!ticker || seen[ticker]) return;
+      seen[ticker] = true;
+      var existing = mData[ticker] && mData[ticker].indicators && mData[ticker].indicators.current;
+      if (!Number.isFinite(existing) || existing <= 0) {
+        missingTickers.push(ticker);
+      }
+    });
+    if (!missingTickers.length) return Promise.resolve({});
+    var extraPrices = {};
+    return Promise.all(missingTickers.map(function (ticker) {
+      if (ticker === "USDT" || ticker === "USDC" || ticker === "DAI") {
+        extraPrices[ticker] = 1;
+        return Promise.resolve();
+      }
+      return cryptoLatestPrice(ticker + "USDT").then(function (price) {
+        extraPrices[ticker] = price;
+      }).catch(function () {
+        // Leave unavailable ticker price undefined so summary shows "—" cleanly
+      });
+    })).then(function () {
+      return extraPrices;
+    });
+  }
+
+  function summarizePortfolio(entries, marketData, extraPrices, assetsList) {
+    var list = Array.isArray(entries) ? entries : [];
+    var mData = marketData || {};
+    var extras = extraPrices || {};
+    var byTicker = {};
+    var order = [];
+    list.forEach(function (rawEntry) {
+      var ticker = String(rawEntry && rawEntry.ticker || "").trim().toUpperCase();
+      var amount = parseNumericField(rawEntry && rawEntry.amountBought);
+      var priceBought = parseNumericField(rawEntry && rawEntry.priceBought);
+      if (!ticker || !Number.isFinite(amount) || amount <= 0) return;
+      if (!byTicker[ticker]) {
+        byTicker[ticker] = {
+          name: resolveCoinName(ticker, assetsList),
+          ticker: ticker,
+          amount: 0,
+          totalCost: 0
+        };
+        order.push(ticker);
+      }
+      byTicker[ticker].amount += amount;
+      if (Number.isFinite(priceBought) && priceBought >= 0) {
+        byTicker[ticker].totalCost += amount * priceBought;
+      }
+    });
+
+    var totalCurrentValue = 0;
+    var hasAnyValue = false;
+    var totalCost = 0;
+    var rows = order.map(function (ticker) {
+      var item = byTicker[ticker];
+      var knownPrice = mData[ticker] && mData[ticker].indicators && mData[ticker].indicators.current;
+      var currentPrice = Number.isFinite(knownPrice) && knownPrice > 0
+        ? knownPrice
+        : (Number.isFinite(extras[ticker]) && extras[ticker] > 0 ? extras[ticker] : null);
+      var currentValue = currentPrice !== null ? item.amount * currentPrice : null;
+      if (currentValue !== null) {
+        totalCurrentValue += currentValue;
+        hasAnyValue = true;
+      }
+      totalCost += item.totalCost;
+      return {
+        name: item.name,
+        ticker: item.ticker,
+        iconText: assetIconText(item.ticker),
+        amount: Number(item.amount.toFixed(8)),
+        totalCost: Number(item.totalCost.toFixed(2)),
+        currentPrice: currentPrice,
+        currentValue: currentValue
+      };
+    });
+
+    return {
+      rows: rows,
+      totalCurrentValue: hasAnyValue ? totalCurrentValue : null,
+      totalCost: totalCost
+    };
+  }
+
   var api = {
     ASSETS: ASSETS,
+    COMMON_CRYPTO_NAMES: COMMON_CRYPTO_NAMES,
     MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
+    PORTFOLIO_COOKIE_KEY: PORTFOLIO_COOKIE_KEY,
     assetIconText: assetIconText,
     build3dPieSvg: build3dPieSvg,
     buildMoneyMarketPayload: buildMoneyMarketPayload,
     calculateIndicators: calculateIndicators,
+    cryptoLatestPrice: cryptoLatestPrice,
     currentPriceClass: currentPriceClass,
     displayPercent: displayPercent,
     fetchMarketSnapshot: fetchMarketSnapshot,
+    fetchPortfolioPrices: fetchPortfolioPrices,
     formatPrice: formatPrice,
     ma200ValueClass: ma200ValueClass,
+    normalizePortfolioEntry: normalizePortfolioEntry,
     parseMoneywebGraph: parseMoneywebGraph,
+    parsePortfolioCsv: parsePortfolioCsv,
     parseStooqCsv: parseStooqCsv,
     parseYahooChart: parseYahooChart,
     percentBelowHigh: percentBelowHigh,
     percentClass: percentClass,
-    sentiment: sentiment
+    readPortfolioCookie: readPortfolioCookie,
+    resolveCoinName: resolveCoinName,
+    sentiment: sentiment,
+    serializePortfolioCsv: serializePortfolioCsv,
+    summarizePortfolio: summarizePortfolio,
+    writePortfolioCookie: writePortfolioCookie
   };
 
   root.InvestDummiesCore = api;

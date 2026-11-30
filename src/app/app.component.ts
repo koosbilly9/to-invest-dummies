@@ -82,6 +82,24 @@ export interface AssetRowView {
   cycleClass: string;
 }
 
+export interface PortfolioEntry {
+  date: string;
+  exchange: string;
+  ticker: string;
+  priceBought: number | string;
+  amountBought: number | string;
+}
+
+export interface PortfolioSummaryRowView {
+  name: string;
+  ticker: string;
+  iconText: string;
+  isUnlisted: boolean;
+  amountText: string;
+  currentPriceText: string;
+  currentValueText: string;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -102,14 +120,75 @@ export interface AssetRowView {
           </span>
           Invest simply
         </div>
-        <button
-          id="refresh"
-          type="button"
-          [disabled]="loading()"
-          (click)="refresh(true)"
-        >
-          Refresh data
-        </button>
+        <div class="header-actions">
+          <input
+            #csvFileInput
+            id="portfolio-csv-input"
+            type="file"
+            accept=".csv,text/csv"
+            class="sr-only"
+            (change)="onCsvFileSelected($event)"
+          />
+          <div class="upload-trigger-wrap">
+            <button
+              id="upload-csv-btn"
+              type="button"
+              class="btn-secondary"
+              interestfor="csv-format-tooltip"
+              aria-describedby="csv-format-tooltip"
+              (mouseenter)="setTooltipOpen(true)"
+              (mouseleave)="setTooltipOpen(false)"
+              (focus)="setTooltipOpen(true)"
+              (blur)="setTooltipOpen(false)"
+              (keydown.escape)="setTooltipOpen(false)"
+              (click)="csvFileInput.click()"
+            >
+              Upload CSV
+            </button>
+            <div
+              id="csv-format-tooltip"
+              popover="hint"
+              role="tooltip"
+              class="csv-tooltip"
+              [class.is-visible]="tooltipOpen()"
+              (mouseenter)="setTooltipOpen(true)"
+              (mouseleave)="setTooltipOpen(false)"
+            >
+              <div class="csv-tooltip-title">
+                Expected CSV columns &amp; example:
+              </div>
+              <pre class="csv-tooltip-code">date, exchange, ticker, $ price bought, amount bought
+2025-11-10, Binance, BTC, $68500.00, 0.25
+2026-01-15, Coinbase, ETH, $2650.50, 2.5
+2026-03-01, Kraken, SOL, $145.00, 12</pre>
+            </div>
+          </div>
+          <button
+            id="display-portfolio-btn"
+            type="button"
+            [disabled]="!hasPortfolio()"
+            [attr.aria-expanded]="portfolioVisible()"
+            (click)="togglePortfolio()"
+          >
+            {{ portfolioVisible() ? 'Hide portfolio' : 'Display portfolio' }}
+          </button>
+          <button
+            id="download-csv-btn"
+            type="button"
+            [disabled]="!hasPortfolio()"
+            (click)="exportPortfolioCsv()"
+          >
+            Download CSV
+          </button>
+          <button
+            id="refresh"
+            type="button"
+            [disabled]="loading()"
+            (click)="refresh(true)"
+          >
+            Refresh data
+          </button>
+        </div>
       </header>
       <main>
         <section class="hero">
@@ -125,6 +204,280 @@ export interface AssetRowView {
             do not predict what happens next.
           </div>
         </section>
+
+        @if (portfolioNotice()) {
+          <div class="portfolio-banner" id="portfolio-banner" role="status">
+            <span>{{ portfolioNotice() }}</span>
+          </div>
+        }
+
+        @if (portfolioVisible() && hasPortfolio()) {
+          <section
+            class="board portfolio-board"
+            id="portfolio-board"
+            aria-labelledby="portfolio-heading"
+          >
+            <div class="board-head">
+              <div>
+                <h2 id="portfolio-heading">Crypto portfolio</h2>
+                <div class="asset-sub">
+                  Saved in browser cookie · Unlisted tickers fetch live prices
+                  for this portfolio view only
+                </div>
+              </div>
+              <div
+                class="tabs-list"
+                role="tablist"
+                focusgroup="tablist nomemory"
+                aria-label="Portfolio views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="portfolio-tab-summary"
+                  class="tab-btn"
+                  [attr.aria-selected]="activePortfolioTab() === 'summary'"
+                  [attr.focusgroupstart]="
+                    activePortfolioTab() === 'summary' ? '' : null
+                  "
+                  (click)="selectPortfolioTab('summary')"
+                >
+                  Summary
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="portfolio-tab-edit"
+                  class="tab-btn"
+                  [attr.aria-selected]="activePortfolioTab() === 'edit'"
+                  [attr.focusgroupstart]="
+                    activePortfolioTab() === 'edit' ? '' : null
+                  "
+                  (click)="selectPortfolioTab('edit')"
+                >
+                  CSV values ({{ savedPortfolio().length }})
+                </button>
+              </div>
+            </div>
+
+            <div class="tabpanels-stack">
+              <div
+                role="tabpanel"
+                id="portfolio-panel-summary"
+                aria-labelledby="portfolio-tab-summary"
+                [attr.tabindex]="activePortfolioTab() === 'summary' ? 0 : null"
+                [attr.hidden]="
+                  activePortfolioTab() === 'summary' ? null : 'until-found'
+                "
+                (beforematch)="selectPortfolioTab('summary')"
+              >
+                <div class="tabpanel-body">
+                  <div
+                    class="table-scroll"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Portfolio summary by coin"
+                  >
+                    <table class="portfolio-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Coin name</th>
+                          <th scope="col">Ticker</th>
+                          <th scope="col">Amount</th>
+                          <th scope="col">Current value</th>
+                        </tr>
+                      </thead>
+                      <tbody id="portfolio-summary-rows">
+                        @for (
+                          item of portfolioSummaryView().rows;
+                          track item.ticker
+                        ) {
+                          <tr>
+                            <td>
+                              <div class="asset">
+                                <span class="coin-icon">{{
+                                  item.iconText
+                                }}</span>
+                                <div>
+                                  <div class="asset-name">{{ item.name }}</div>
+                                  @if (item.isUnlisted) {
+                                    <div class="asset-sub">
+                                      Portfolio-only live quote ({{
+                                        item.currentPriceText
+                                      }})
+                                    </div>
+                                  } @else {
+                                    <div class="asset-sub">
+                                      Live price {{ item.currentPriceText }}
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+                            </td>
+                            <td class="value">{{ item.ticker }}</td>
+                            <td class="value">{{ item.amountText }}</td>
+                            <td class="value portfolio-val">
+                              {{ item.currentValueText }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                      <tfoot>
+                        <tr class="portfolio-total-row">
+                          <th scope="row" colspan="3">Total current value</th>
+                          <td class="value portfolio-val" id="portfolio-total">
+                            {{ portfolioSummaryView().totalCurrentValueText }}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                role="tabpanel"
+                id="portfolio-panel-edit"
+                aria-labelledby="portfolio-tab-edit"
+                [attr.hidden]="
+                  activePortfolioTab() === 'edit' ? null : 'until-found'
+                "
+                (beforematch)="selectPortfolioTab('edit')"
+              >
+                <div class="tabpanel-body">
+                  <div
+                    class="table-scroll"
+                    role="region"
+                    aria-label="Editable portfolio CSV rows"
+                  >
+                    <table class="portfolio-table portfolio-edit-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Date</th>
+                          <th scope="col">Exchange</th>
+                          <th scope="col">Ticker</th>
+                          <th scope="col">$ Price bought</th>
+                          <th scope="col">Amount bought</th>
+                          <th scope="col">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="portfolio-edit-rows">
+                        @for (
+                          row of editablePortfolio();
+                          track $index;
+                          let i = $index
+                        ) {
+                          <tr>
+                            <td>
+                              <input
+                                type="text"
+                                class="table-input"
+                                [attr.aria-label]="'Date for row ' + (i + 1)"
+                                [value]="row.date"
+                                (input)="updateEditableRow(i, 'date', $event)"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                class="table-input"
+                                [attr.aria-label]="
+                                  'Exchange for row ' + (i + 1)
+                                "
+                                [value]="row.exchange"
+                                (input)="
+                                  updateEditableRow(i, 'exchange', $event)
+                                "
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                class="table-input table-input-ticker"
+                                [attr.aria-label]="'Ticker for row ' + (i + 1)"
+                                [value]="row.ticker"
+                                (input)="updateEditableRow(i, 'ticker', $event)"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                class="table-input table-input-num"
+                                [attr.aria-label]="
+                                  'USD price bought for row ' + (i + 1)
+                                "
+                                [value]="row.priceBought"
+                                (input)="
+                                  updateEditableRow(i, 'priceBought', $event)
+                                "
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                class="table-input table-input-num"
+                                [attr.aria-label]="
+                                  'Amount bought for row ' + (i + 1)
+                                "
+                                [value]="row.amountBought"
+                                (input)="
+                                  updateEditableRow(i, 'amountBought', $event)
+                                "
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                class="btn-small btn-danger"
+                                [attr.aria-label]="'Remove row ' + (i + 1)"
+                                (click)="removeEditableRow(i)"
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="portfolio-edit-actions">
+                    <div class="edit-actions-left">
+                      <button
+                        type="button"
+                        id="add-portfolio-row-btn"
+                        (click)="addEditableRow()"
+                      >
+                        + Add row
+                      </button>
+                    </div>
+                    <div class="edit-actions-right">
+                      <button
+                        type="button"
+                        id="save-portfolio-btn"
+                        class="btn-primary"
+                        (click)="saveEditedPortfolio()"
+                      >
+                        Save to cookie
+                      </button>
+                      <button
+                        type="button"
+                        id="export-portfolio-btn"
+                        (click)="exportPortfolioCsv()"
+                      >
+                        Export to CSV
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+
         <section class="board" aria-labelledby="market-heading">
           <div class="board-head">
             <h2 id="market-heading">The short list</h2>
@@ -321,6 +674,56 @@ export class AppComponent implements OnInit {
   readonly marketData = signal<Record<string, any>>({});
   readonly activeSlice = signal<string | null>(null);
 
+  // Portfolio state
+  readonly savedPortfolio = signal<PortfolioEntry[]>([]);
+  readonly editablePortfolio = signal<PortfolioEntry[]>([]);
+  readonly extraPortfolioPrices = signal<Record<string, number>>({});
+  readonly portfolioVisible = signal<boolean>(false);
+  readonly activePortfolioTab = signal<'summary' | 'edit'>('summary');
+  readonly portfolioNotice = signal<string>('');
+  readonly tooltipOpen = signal<boolean>(false);
+
+  readonly hasPortfolio = computed(() => this.savedPortfolio().length > 0);
+
+  readonly portfolioSummaryView = computed<{
+    rows: PortfolioSummaryRowView[];
+    totalCurrentValueText: string;
+  }>(() => {
+    const entries = this.savedPortfolio();
+    const mData = this.marketData();
+    const extraPrices = this.extraPortfolioPrices();
+    const summary = this.core.summarizePortfolio(
+      entries,
+      mData,
+      extraPrices,
+      this.assets
+    );
+    const shortListKeys = new Set(
+      this.assets.map((a) => a.key.toUpperCase())
+    );
+    const rows: PortfolioSummaryRowView[] = summary.rows.map((row: any) => ({
+      name: row.name,
+      ticker: row.ticker,
+      iconText: row.iconText,
+      isUnlisted: !shortListKeys.has(String(row.ticker).toUpperCase()),
+      amountText: Number(row.amount).toLocaleString(undefined, {
+        maximumFractionDigits: 8,
+      }),
+      currentPriceText: Number.isFinite(row.currentPrice)
+        ? this.core.formatPrice(row.currentPrice, 'USD')
+        : 'price unavailable',
+      currentValueText: Number.isFinite(row.currentValue)
+        ? this.core.formatPrice(row.currentValue, 'USD')
+        : '—',
+    }));
+    return {
+      rows,
+      totalCurrentValueText: Number.isFinite(summary.totalCurrentValue)
+        ? this.core.formatPrice(summary.totalCurrentValue, 'USD')
+        : '—',
+    };
+  });
+
   readonly updatedText = computed(() => {
     if (!this.hasLoaded()) {
       return 'Loading market data…';
@@ -412,6 +815,11 @@ export class AppComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const cookieEntries = this.core.readPortfolioCookie();
+    if (Array.isArray(cookieEntries) && cookieEntries.length > 0) {
+      this.savedPortfolio.set(cookieEntries);
+      this.editablePortfolio.set(this.cloneEntries(cookieEntries));
+    }
     this.refresh(false);
   }
 
@@ -424,6 +832,7 @@ export class AppComponent implements OnInit {
       this.timestamp.set(snapshot.timestamp);
       this.hasLoaded.set(true);
       this.notice.set(snapshot.notice);
+      await this.refreshExtraPortfolioPrices(this.savedPortfolio());
     } catch (error: any) {
       this.notice.set(
         `Could not load market data: ${error?.message || String(error)}`
@@ -431,6 +840,141 @@ export class AppComponent implements OnInit {
       console.error('Market data request failed:', error);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  setTooltipOpen(open: boolean): void {
+    this.tooltipOpen.set(open);
+  }
+
+  togglePortfolio(): void {
+    if (!this.hasPortfolio()) return;
+    this.portfolioVisible.update((v) => !v);
+  }
+
+  selectPortfolioTab(tab: 'summary' | 'edit'): void {
+    this.activePortfolioTab.set(tab);
+  }
+
+  async onCsvFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed: PortfolioEntry[] = this.core.parsePortfolioCsv(text);
+      this.core.writePortfolioCookie(parsed);
+      this.savedPortfolio.set(parsed);
+      this.editablePortfolio.set(this.cloneEntries(parsed));
+      this.portfolioVisible.set(true);
+      this.activePortfolioTab.set('summary');
+      this.portfolioNotice.set(
+        `Uploaded ${parsed.length} portfolio row${parsed.length === 1 ? '' : 's'} and saved to cookie.`
+      );
+      await this.refreshExtraPortfolioPrices(parsed);
+    } catch (error: any) {
+      this.portfolioNotice.set(
+        `Could not import CSV: ${error?.message || String(error)}`
+      );
+    } finally {
+      if (input) {
+        input.value = '';
+      }
+    }
+  }
+
+  updateEditableRow(
+    index: number,
+    field: keyof PortfolioEntry,
+    event: Event
+  ): void {
+    const target = event.target as HTMLInputElement | null;
+    if (!target) return;
+    const rawValue = target.value;
+    this.editablePortfolio.update((rows) =>
+      rows.map((row, idx) =>
+        idx === index
+          ? {
+              ...row,
+              [field]:
+                field === 'ticker' ? rawValue.toUpperCase() : rawValue,
+            }
+          : row
+      )
+    );
+  }
+
+  addEditableRow(): void {
+    const today = new Date().toISOString().slice(0, 10);
+    this.editablePortfolio.update((rows) => [
+      ...rows,
+      {
+        date: today,
+        exchange: 'Binance',
+        ticker: 'BTC',
+        priceBought: 0,
+        amountBought: 1,
+      },
+    ]);
+  }
+
+  removeEditableRow(index: number): void {
+    this.editablePortfolio.update((rows) =>
+      rows.filter((_, idx) => idx !== index)
+    );
+  }
+
+  async saveEditedPortfolio(): Promise<void> {
+    try {
+      const rawRows = this.editablePortfolio();
+      if (!rawRows.length) {
+        throw new Error('Add at least one portfolio row before saving');
+      }
+      const validated: PortfolioEntry[] = rawRows.map((row, index) =>
+        this.core.normalizePortfolioEntry(row, index + 1)
+      );
+      this.core.writePortfolioCookie(validated);
+      this.savedPortfolio.set(validated);
+      this.editablePortfolio.set(this.cloneEntries(validated));
+      this.portfolioNotice.set(
+        `Saved ${validated.length} edited row${validated.length === 1 ? '' : 's'} to cookie.`
+      );
+      await this.refreshExtraPortfolioPrices(validated);
+    } catch (error: any) {
+      this.portfolioNotice.set(
+        `Could not save portfolio: ${error?.message || String(error)}`
+      );
+    }
+  }
+
+  exportPortfolioCsv(): void {
+    try {
+      const cookieEntries = this.core.readPortfolioCookie();
+      const sourceEntries =
+        Array.isArray(cookieEntries) && cookieEntries.length > 0
+          ? cookieEntries
+          : this.savedPortfolio();
+      if (!sourceEntries.length) {
+        this.portfolioNotice.set('No portfolio data in cookie to export.');
+        return;
+      }
+      const csvContent = this.core.serializePortfolioCsv(sourceEntries);
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'crypto-portfolio.csv';
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+      this.portfolioNotice.set(
+        `Exported ${sourceEntries.length} portfolio row${sourceEntries.length === 1 ? '' : 's'} from cookie to crypto-portfolio.csv.`
+      );
+    } catch (error: any) {
+      this.portfolioNotice.set(
+        `Could not export CSV: ${error?.message || String(error)}`
+      );
     }
   }
 
@@ -455,6 +999,27 @@ export class AppComponent implements OnInit {
 
   onChartFocusOut(): void {
     this.activeSlice.set(null);
+  }
+
+  private async refreshExtraPortfolioPrices(
+    entries: PortfolioEntry[]
+  ): Promise<void> {
+    if (!entries.length) return;
+    try {
+      const prices = await this.core.fetchPortfolioPrices(
+        entries,
+        this.marketData()
+      );
+      if (prices && typeof prices === 'object') {
+        this.extraPortfolioPrices.update((prev) => ({ ...prev, ...prices }));
+      }
+    } catch (error) {
+      console.warn('Could not fetch unlisted portfolio prices:', error);
+    }
+  }
+
+  private cloneEntries(entries: PortfolioEntry[]): PortfolioEntry[] {
+    return entries.map((e) => ({ ...e }));
   }
 
   private findSliceName(target: EventTarget | null): string | null {
