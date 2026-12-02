@@ -11,6 +11,7 @@ const {
   build3dPieSvg,
   buildMoneyMarketPayload,
   calculateCryptoPrediction,
+  calculatePredictionPortfolioTotals,
   calculatePredictionPortfolioValues,
   calculateIndicators,
   evaluatePredictionsOnPriceCheck,
@@ -406,4 +407,65 @@ test("calculates loaded portfolio USD and ZAR values at each predicted horizon p
   const btcWithoutFx = calculatePredictionPortfolioValues(btcPrediction, entries, null);
   assert.equal(btcWithoutFx.bear1y.usd, 44509);
   assert.equal(btcWithoutFx.bear1y.zar, null);
+});
+
+test("sums total loaded portfolio USD and ZAR values across each predicted horizon column", () => {
+  const predictionRows = [
+    {
+      key: "BTC",
+      bear1y: 44509,
+      bear3y: 47451,
+      bear5y: 54473,
+      bull1y: 113035,
+      bull3y: 184878,
+      bull5y: 294623,
+    },
+    {
+      key: "ETH",
+      bear1y: 1173,
+      bear3y: 1208,
+      bear5y: 1342,
+      bull1y: 3368,
+      bull3y: 5520,
+      bull5y: 8770,
+    },
+    {
+      key: "XRP",
+      bear1y: 0.61484,
+      bear3y: 0.61238,
+      bear5y: 0.6581,
+      bull1y: 2.0,
+      bull3y: 4.03,
+      bull5y: 5.19,
+    },
+  ];
+  const entries = [
+    { date: "2025-11-10", exchange: "Binance", ticker: "BTC", priceBought: 60000, amountBought: 0.5 },
+    { date: "2026-01-15", exchange: "Coinbase", ticker: "ETH", priceBought: 2500, amountBought: 2 },
+    { date: "2026-02-01", exchange: "Kraken", ticker: "SOL", priceBought: 150, amountBought: 10 },
+  ];
+
+  assert.equal(calculatePredictionPortfolioTotals(predictionRows, [], 18.2), null);
+  assert.equal(
+    calculatePredictionPortfolioTotals(
+      predictionRows,
+      [{ date: "2026-02-01", exchange: "Kraken", ticker: "SOL", priceBought: 150, amountBought: 10 }],
+      18.2,
+    ),
+    null,
+  );
+
+  const totals = calculatePredictionPortfolioTotals(predictionRows, entries, 18.2);
+  assert.equal(totals.hasHoldings, true);
+  assert.equal(totals.usdZarRate, 18.2);
+  const expectedBear1yUsd = 0.5 * 44509 + 2 * 1173;
+  const expectedBull5yUsd = 0.5 * 294623 + 2 * 8770;
+  assert.ok(Math.abs(totals.bear1y.usd - expectedBear1yUsd) < 1e-6);
+  assert.ok(Math.abs(totals.bear1y.zar - expectedBear1yUsd * 18.2) < 1e-6);
+  assert.ok(Math.abs(totals.bull5y.usd - expectedBull5yUsd) < 1e-6);
+  assert.ok(Math.abs(totals.bull5y.zar - expectedBull5yUsd * 18.2) < 1e-6);
+
+  const totalsNoFx = calculatePredictionPortfolioTotals(predictionRows, entries, null);
+  assert.ok(Math.abs(totalsNoFx.bear1y.usd - expectedBear1yUsd) < 1e-6);
+  assert.equal(totalsNoFx.bear1y.zar, null);
 });

@@ -112,6 +112,12 @@ export interface PredictionHorizonView {
   portfolioZarText: string;
 }
 
+export interface PredictionHorizonTotalView {
+  key: PredictionHorizonView['key'];
+  usdText: string;
+  zarText: string;
+}
+
 export interface PredictionRowView {
   key: string;
   name: string;
@@ -716,6 +722,20 @@ export interface PredictionRowView {
                   }
                 }
               </tbody>
+              @if (hasLoaded() && predictionPortfolioTotals(); as totals) {
+                <tfoot id="predictions-totals">
+                  <tr class="portfolio-total-row predictions-total-row">
+                    <th scope="row">Total portfolio</th>
+                    @for (total of totals; track total.key) {
+                      <td class="value">
+                        <div class="pred-total-usd">{{ total.usdText }}</div>
+                        <div class="pred-total-zar">{{ total.zarText }}</div>
+                      </td>
+                    }
+                    <td class="value">—</td>
+                  </tr>
+                </tfoot>
+              }
             </table>
           </div>
           <div class="legend" aria-label="Prediction model notes">
@@ -1101,6 +1121,47 @@ export class AppComponent implements OnInit {
         deltaClass,
       };
     });
+  });
+
+  readonly predictionPortfolioTotals = computed<
+    PredictionHorizonTotalView[] | null
+  >(() => {
+    const payload = this.predictionsPayload();
+    const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+    const entries = this.savedPortfolio();
+    const usdZar = this.usdZarOpeningRate();
+    if (
+      !rows.length ||
+      !entries.length ||
+      typeof this.core.calculatePredictionPortfolioTotals !== 'function'
+    ) {
+      return null;
+    }
+    const totals = this.core.calculatePredictionPortfolioTotals(
+      rows,
+      entries,
+      usdZar
+    );
+    if (!totals) return null;
+    const keys: PredictionHorizonView['key'][] = [
+      'bear1y',
+      'bear3y',
+      'bear5y',
+      'bull1y',
+      'bull3y',
+      'bull5y',
+    ];
+    return keys.map((key) => ({
+      key,
+      usdText:
+        totals[key] && Number.isFinite(totals[key].usd)
+          ? this.core.formatPrice(totals[key].usd, 'USD')
+          : '—',
+      zarText:
+        totals[key] && Number.isFinite(totals[key].zar)
+          ? this.core.formatPrice(totals[key].zar, 'ZAR')
+          : '—',
+    }));
   });
 
   ngOnInit(): void {

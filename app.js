@@ -1389,6 +1389,41 @@
     return values;
   }
 
+  function calculatePredictionPortfolioTotals(predictionRows, entries, usdZarRate) {
+    if (!Array.isArray(predictionRows) || !predictionRows.length || !Array.isArray(entries) || !entries.length) {
+      return null;
+    }
+    var fxRate = Number.isFinite(number(usdZarRate)) && number(usdZarRate) > 0 ? number(usdZarRate) : null;
+    var horizons = ["bear1y", "bear3y", "bear5y", "bull1y", "bull3y", "bull5y"];
+    var totals = {
+      hasHoldings: false,
+      usdZarRate: fxRate
+    };
+    horizons.forEach(function (horizon) {
+      totals[horizon] = { usd: 0, zar: fxRate !== null ? 0 : null };
+    });
+
+    predictionRows.forEach(function (row) {
+      var rowValues = calculatePredictionPortfolioValues(row, entries, fxRate);
+      if (!rowValues) return;
+      totals.hasHoldings = true;
+      horizons.forEach(function (horizon) {
+        var cell = rowValues[horizon];
+        if (cell && Number.isFinite(cell.usd)) {
+          totals[horizon].usd += cell.usd;
+        }
+      });
+    });
+
+    if (!totals.hasHoldings) return null;
+
+    horizons.forEach(function (horizon) {
+      totals[horizon].zar = fxRate !== null ? totals[horizon].usd * fxRate : null;
+    });
+
+    return totals;
+  }
+
   function readPredictionsSnapshot(storageObj) {
     var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
     if (store && typeof store.getItem === "function") {
@@ -1510,6 +1545,7 @@
     build3dPieSvg: build3dPieSvg,
     buildMoneyMarketPayload: buildMoneyMarketPayload,
     calculateCryptoPrediction: calculateCryptoPrediction,
+    calculatePredictionPortfolioTotals: calculatePredictionPortfolioTotals,
     calculatePredictionPortfolioValues: calculatePredictionPortfolioValues,
     calculateIndicators: calculateIndicators,
     cryptoLatestPrice: cryptoLatestPrice,
