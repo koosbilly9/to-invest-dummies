@@ -1354,6 +1354,41 @@
     };
   }
 
+  function calculatePredictionPortfolioValues(predictionRow, entries, usdZarRate) {
+    if (!predictionRow || !predictionRow.key || !Array.isArray(entries) || !entries.length) {
+      return null;
+    }
+    var targetKey = String(predictionRow.key).trim().toUpperCase();
+    var holdingAmount = 0;
+    entries.forEach(function (entry) {
+      var ticker = String(entry && entry.ticker || "").trim().toUpperCase();
+      if (ticker !== targetKey) return;
+      var amount = parseNumericField(entry && entry.amountBought);
+      if (Number.isFinite(amount) && amount > 0) {
+        holdingAmount += amount;
+      }
+    });
+    if (!(holdingAmount > 0)) return null;
+
+    var fxRate = Number.isFinite(number(usdZarRate)) && number(usdZarRate) > 0 ? number(usdZarRate) : null;
+    var horizons = ["bear1y", "bear3y", "bear5y", "bull1y", "bull3y", "bull5y"];
+    var values = {
+      key: targetKey,
+      amount: Number(holdingAmount.toFixed(8)),
+      usdZarRate: fxRate
+    };
+    horizons.forEach(function (horizon) {
+      var targetPrice = number(predictionRow[horizon]);
+      var usd = Number.isFinite(targetPrice) && targetPrice > 0 ? holdingAmount * targetPrice : null;
+      var zar = usd !== null && fxRate !== null ? usd * fxRate : null;
+      values[horizon] = {
+        usd: usd,
+        zar: zar
+      };
+    });
+    return values;
+  }
+
   function readPredictionsSnapshot(storageObj) {
     var store = storageObj || (typeof localStorage !== "undefined" ? localStorage : null);
     if (store && typeof store.getItem === "function") {
@@ -1475,6 +1510,7 @@
     build3dPieSvg: build3dPieSvg,
     buildMoneyMarketPayload: buildMoneyMarketPayload,
     calculateCryptoPrediction: calculateCryptoPrediction,
+    calculatePredictionPortfolioValues: calculatePredictionPortfolioValues,
     calculateIndicators: calculateIndicators,
     cryptoLatestPrice: cryptoLatestPrice,
     currentDayKey: currentDayKey,

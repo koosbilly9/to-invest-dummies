@@ -11,6 +11,7 @@ const {
   build3dPieSvg,
   buildMoneyMarketPayload,
   calculateCryptoPrediction,
+  calculatePredictionPortfolioValues,
   calculateIndicators,
   evaluatePredictionsOnPriceCheck,
   fetchPortfolioPrices,
@@ -355,4 +356,54 @@ test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 3 crypto and det
   assert.equal(check2.assets.ETH.lastDiff.changed, false);
   assert.equal(check2.assets.XRP.lastDiff.changed, true);
   assert.equal(check2.assets.XRP.lastDiff.priceDeltaPct, -5);
+});
+
+test("calculates loaded portfolio USD and ZAR values at each predicted horizon price", () => {
+  const btcPrediction = {
+    key: "BTC",
+    bear1y: 44509,
+    bear3y: 47451,
+    bear5y: 54473,
+    bull1y: 113035,
+    bull3y: 184878,
+    bull5y: 294623,
+  };
+  const xrpPrediction = {
+    key: "XRP",
+    bear1y: 0.61484,
+    bear3y: 0.61238,
+    bear5y: 0.6581,
+    bull1y: 2.0,
+    bull3y: 4.03,
+    bull5y: 5.19,
+  };
+  const entries = [
+    { date: "2025-11-10", exchange: "Binance", ticker: "btc", priceBought: 60000, amountBought: 0.25 },
+    { date: "2025-12-01", exchange: "Kraken", ticker: "BTC", priceBought: 70000, amountBought: "0.75" },
+    { date: "2026-01-15", exchange: "Coinbase", ticker: "ETH", priceBought: 2500, amountBought: 2.5 },
+  ];
+
+  assert.equal(calculatePredictionPortfolioValues(btcPrediction, [], 18.2), null);
+  assert.equal(calculatePredictionPortfolioValues(xrpPrediction, entries, 18.2), null);
+
+  const btcValues = calculatePredictionPortfolioValues(btcPrediction, entries, 18.2);
+  assert.equal(btcValues.key, "BTC");
+  assert.equal(btcValues.amount, 1);
+  assert.equal(btcValues.usdZarRate, 18.2);
+  assert.equal(btcValues.bear1y.usd, 44509);
+  assert.ok(Math.abs(btcValues.bear1y.zar - 44509 * 18.2) < 1e-6);
+  assert.equal(btcValues.bear3y.usd, 47451);
+  assert.ok(Math.abs(btcValues.bear3y.zar - 47451 * 18.2) < 1e-6);
+  assert.equal(btcValues.bear5y.usd, 54473);
+  assert.ok(Math.abs(btcValues.bear5y.zar - 54473 * 18.2) < 1e-6);
+  assert.equal(btcValues.bull1y.usd, 113035);
+  assert.ok(Math.abs(btcValues.bull1y.zar - 113035 * 18.2) < 1e-6);
+  assert.equal(btcValues.bull3y.usd, 184878);
+  assert.ok(Math.abs(btcValues.bull3y.zar - 184878 * 18.2) < 1e-6);
+  assert.equal(btcValues.bull5y.usd, 294623);
+  assert.ok(Math.abs(btcValues.bull5y.zar - 294623 * 18.2) < 1e-6);
+
+  const btcWithoutFx = calculatePredictionPortfolioValues(btcPrediction, entries, null);
+  assert.equal(btcWithoutFx.bear1y.usd, 44509);
+  assert.equal(btcWithoutFx.bear1y.zar, null);
 });

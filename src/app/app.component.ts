@@ -103,6 +103,15 @@ export interface PortfolioSummaryRowView {
   randValueText: string;
 }
 
+export interface PredictionHorizonView {
+  key: 'bear1y' | 'bear3y' | 'bear5y' | 'bull1y' | 'bull3y' | 'bull5y';
+  toneClass: 'negative' | 'positive';
+  priceText: string;
+  pctText: string;
+  portfolioUsdText: string;
+  portfolioZarText: string;
+}
+
 export interface PredictionRowView {
   key: string;
   name: string;
@@ -110,18 +119,9 @@ export interface PredictionRowView {
   currentText: string;
   cycleText: string;
   cycleClass: string;
-  bear1yText: string;
-  bear1yPctText: string;
-  bear3yText: string;
-  bear3yPctText: string;
-  bear5yText: string;
-  bear5yPctText: string;
-  bull1yText: string;
-  bull1yPctText: string;
-  bull3yText: string;
-  bull3yPctText: string;
-  bull5yText: string;
-  bull5yPctText: string;
+  hasPortfolioHolding: boolean;
+  holdingAmountText: string;
+  horizons: PredictionHorizonView[];
   deltaBadgeText: string;
   deltaSubText: string;
   deltaClass: string;
@@ -666,7 +666,7 @@ export interface PredictionRowView {
                 } @else {
                   @for (pred of predictionRows(); track pred.key) {
                     <tr>
-                      <td>
+                      <th scope="row" class="row-header">
                         <div class="asset">
                           <span class="coin-icon">{{ pred.iconText }}</span>
                           <div>
@@ -677,45 +677,33 @@ export interface PredictionRowView {
                                 pred.cycleText
                               }}</span>
                             </div>
+                            @if (pred.hasPortfolioHolding) {
+                              <div class="asset-sub">
+                                Portfolio: {{ pred.holdingAmountText }}
+                                {{ pred.key }}
+                              </div>
+                            }
                           </div>
                         </div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price negative">
-                          {{ pred.bear1yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bear1yPctText }}</div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price negative">
-                          {{ pred.bear3yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bear3yPctText }}</div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price negative">
-                          {{ pred.bear5yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bear5yPctText }}</div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price positive">
-                          {{ pred.bull1yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bull1yPctText }}</div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price positive">
-                          {{ pred.bull3yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bull3yPctText }}</div>
-                      </td>
-                      <td class="value">
-                        <div class="pred-price positive">
-                          {{ pred.bull5yText }}
-                        </div>
-                        <div class="asset-sub">{{ pred.bull5yPctText }}</div>
-                      </td>
+                      </th>
+                      @for (h of pred.horizons; track h.key) {
+                        <td class="value">
+                          <div class="pred-price" [class]="h.toneClass">
+                            {{ h.priceText }}
+                          </div>
+                          <div class="asset-sub">{{ h.pctText }}</div>
+                          @if (pred.hasPortfolioHolding) {
+                            <div class="pred-portfolio">
+                              <div class="pred-portfolio-usd">
+                                {{ h.portfolioUsdText }}
+                              </div>
+                              <div class="pred-portfolio-zar">
+                                {{ h.portfolioZarText }}
+                              </div>
+                            </div>
+                          }
+                        </td>
+                      }
                       <td class="value">
                         <span class="sentiment" [class]="pred.deltaClass">
                           {{ pred.deltaBadgeText }}
@@ -739,6 +727,12 @@ export interface PredictionRowView {
               <i class="dot" aria-hidden="true"></i> Bull targets: historical
               log-drift &amp; cycle expansion quantiles
             </span>
+            @if (hasPortfolio()) {
+              <span>
+                <i class="dot portfolio-dot" aria-hidden="true"></i> Portfolio
+                values: loaded holding at each target price (USD &amp; ZAR)
+              </span>
+            }
           </div>
         </section>
 
@@ -1015,10 +1009,24 @@ export class AppComponent implements OnInit {
   readonly predictionRows = computed<PredictionRowView[]>(() => {
     const payload = this.predictionsPayload();
     const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+    const entries = this.savedPortfolio();
+    const usdZar = this.usdZarOpeningRate();
     const formatSignedPct = (pct: number) =>
       !Number.isFinite(pct)
         ? '—'
         : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+    const horizonSpecs: Array<{
+      key: PredictionHorizonView['key'];
+      pctKey: string;
+      toneClass: 'negative' | 'positive';
+    }> = [
+      { key: 'bear1y', pctKey: 'bear1yPct', toneClass: 'negative' },
+      { key: 'bear3y', pctKey: 'bear3yPct', toneClass: 'negative' },
+      { key: 'bear5y', pctKey: 'bear5yPct', toneClass: 'negative' },
+      { key: 'bull1y', pctKey: 'bull1yPct', toneClass: 'positive' },
+      { key: 'bull3y', pctKey: 'bull3yPct', toneClass: 'positive' },
+      { key: 'bull5y', pctKey: 'bull5yPct', toneClass: 'positive' },
+    ];
 
     return rows.map((row: any) => {
       const diff = row.lastDiff || {};
@@ -1044,6 +1052,35 @@ export class AppComponent implements OnInit {
           : shiftText;
       }
 
+      const portfolioValues =
+        entries.length > 0 &&
+        typeof this.core.calculatePredictionPortfolioValues === 'function'
+          ? this.core.calculatePredictionPortfolioValues(row, entries, usdZar)
+          : null;
+      const hasPortfolioHolding = !!portfolioValues;
+      const holdingAmountText = hasPortfolioHolding
+        ? Number(portfolioValues.amount).toLocaleString(undefined, {
+            maximumFractionDigits: 8,
+          })
+        : '';
+      const horizons: PredictionHorizonView[] = horizonSpecs.map((spec) => {
+        const pv = portfolioValues ? portfolioValues[spec.key] : null;
+        return {
+          key: spec.key,
+          toneClass: spec.toneClass,
+          priceText: this.core.formatPrice(row[spec.key], 'USD'),
+          pctText: formatSignedPct(row[spec.pctKey]),
+          portfolioUsdText:
+            pv && Number.isFinite(pv.usd)
+              ? this.core.formatPrice(pv.usd, 'USD')
+              : '—',
+          portfolioZarText:
+            pv && Number.isFinite(pv.zar)
+              ? this.core.formatPrice(pv.zar, 'ZAR')
+              : '—',
+        };
+      });
+
       return {
         key: row.key,
         name: row.name,
@@ -1056,18 +1093,9 @@ export class AppComponent implements OnInit {
             : row.cycle === 'Bear'
               ? 'negative'
               : '',
-        bear1yText: this.core.formatPrice(row.bear1y, 'USD'),
-        bear1yPctText: formatSignedPct(row.bear1yPct),
-        bear3yText: this.core.formatPrice(row.bear3y, 'USD'),
-        bear3yPctText: formatSignedPct(row.bear3yPct),
-        bear5yText: this.core.formatPrice(row.bear5y, 'USD'),
-        bear5yPctText: formatSignedPct(row.bear5yPct),
-        bull1yText: this.core.formatPrice(row.bull1y, 'USD'),
-        bull1yPctText: formatSignedPct(row.bull1yPct),
-        bull3yText: this.core.formatPrice(row.bull3y, 'USD'),
-        bull3yPctText: formatSignedPct(row.bull3yPct),
-        bull5yText: this.core.formatPrice(row.bull5y, 'USD'),
-        bull5yPctText: formatSignedPct(row.bull5yPct),
+        hasPortfolioHolding,
+        holdingAmountText,
+        horizons,
         deltaBadgeText,
         deltaSubText,
         deltaClass,
