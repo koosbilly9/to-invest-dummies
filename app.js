@@ -6,7 +6,7 @@
   var BINANCE = "https://data-api.binance.vision/api/v3/klines";
   var FNG = "https://api.alternative.me/fng/";
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
-  var CACHE_KEY = "invest-dummies-market-v8";
+  var CACHE_KEY = "invest-dummies-market-v9";
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
@@ -67,7 +67,13 @@
     { key: "XRP", name: "XRP", type: "crypto", symbol: "XRPUSDT", currency: "USD", url: "https://xrpl.org", slug: "xrp" },
     { key: "SP500", name: "S&P 500", type: "index", ticker: "sp500", yahooSymbol: "^GSPC", stooqSymbol: "^spx", currency: "USD", url: "https://www.spglobal.com/spdji/en/indices/equity/sp-500/", quoteUrl: "https://finance.yahoo.com/quote/%5EGSPC/" },
     { key: "NASDAQ100", name: "Nasdaq 100", type: "index", ticker: "nasdaq100", yahooSymbol: "^NDX", stooqSymbol: "^ndx", currency: "USD", url: "https://www.nasdaq.com/solutions/nasdaq-100", quoteUrl: "https://finance.yahoo.com/quote/%5ENDX/" },
-    { key: "CORONATION", name: "Coronation Top 20", type: "fund", ticker: "coronation", moneywebCode: "CNTF", currency: "ZAR", url: "https://www.coronation.com/en-za/personal/funds/top-20/", quoteUrl: "https://www.moneyweb.co.za/tools-and-data/click-a-unit-trust/CNTF/" }
+    { key: "CORONATION", name: "Coronation Top 20", type: "fund", ticker: "coronation", moneywebCode: "CNTF", currency: "ZAR", url: "https://www.coronation.com/en-za/personal/funds/top-20/", quoteUrl: "https://www.moneyweb.co.za/tools-and-data/click-a-unit-trust/CNTF/" },
+    { key: "GOOGL", name: "Google", type: "stock", ticker: "googl", yahooSymbol: "GOOGL", stooqSymbol: "googl.us", currency: "USD", url: "https://about.google", quoteUrl: "https://finance.yahoo.com/quote/GOOGL/" },
+    { key: "AAPL", name: "Apple", type: "stock", ticker: "aapl", yahooSymbol: "AAPL", stooqSymbol: "aapl.us", currency: "USD", url: "https://www.apple.com", quoteUrl: "https://finance.yahoo.com/quote/AAPL/" },
+    { key: "MSFT", name: "Microsoft", type: "stock", ticker: "msft", yahooSymbol: "MSFT", stooqSymbol: "msft.us", currency: "USD", url: "https://www.microsoft.com", quoteUrl: "https://finance.yahoo.com/quote/MSFT/" },
+    { key: "AMZN", name: "Amazon", type: "stock", ticker: "amzn", yahooSymbol: "AMZN", stooqSymbol: "amzn.us", currency: "USD", url: "https://www.amazon.com", quoteUrl: "https://finance.yahoo.com/quote/AMZN/" },
+    { key: "NVDA", name: "Nvidia", type: "stock", ticker: "nvda", yahooSymbol: "NVDA", stooqSymbol: "nvda.us", currency: "USD", url: "https://www.nvidia.com", quoteUrl: "https://finance.yahoo.com/quote/NVDA/" },
+    { key: "INTC", name: "Intel", type: "stock", ticker: "intc", yahooSymbol: "INTC", stooqSymbol: "intc.us", currency: "USD", url: "https://www.intel.com", quoteUrl: "https://finance.yahoo.com/quote/INTC/" }
   ];
 
   function number(value) {
@@ -79,6 +85,7 @@
     if (key === "NASDAQ100") return "N100";
     if (key === "CORONATION") return "C20";
     if (key === "SP500") return "S&P";
+    if (key === "GOOGL") return "GOOG";
     return key;
   }
 
@@ -794,7 +801,7 @@
           });
         }));
       }),
-      Promise.all(ASSETS.filter(function (asset) { return asset.type === "index" || asset.type === "fund"; }).map(function (asset) {
+      Promise.all(ASSETS.filter(function (asset) { return asset.type === "index" || asset.type === "fund" || asset.type === "stock"; }).map(function (asset) {
         return indexHistory(asset).then(function (points) {
           data[asset.key] = { indicators: calculateIndicators(points) };
         }).catch(function (error) {

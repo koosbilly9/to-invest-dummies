@@ -61,10 +61,22 @@ export function buildCryptoPredictions(listingsRows, now = new Date()) {
 const YAHOO_SYMBOLS = {
   sp500: "^GSPC",
   nasdaq100: "^NDX",
+  googl: "GOOGL",
+  aapl: "AAPL",
+  msft: "MSFT",
+  amzn: "AMZN",
+  nvda: "NVDA",
+  intc: "INTC",
 };
 const STOOQ_SYMBOLS = {
   sp500: "^spx",
   nasdaq100: "^ndx",
+  googl: "googl.us",
+  aapl: "aapl.us",
+  msft: "msft.us",
+  amzn: "amzn.us",
+  nvda: "nvda.us",
+  intc: "intc.us",
 };
 const MONEYWEB_FUNDS = {
   coronation: {

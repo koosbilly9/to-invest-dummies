@@ -33,10 +33,10 @@ const {
   writePortfolioCookie,
 } = require("../app.js");
 
-test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, and Coronation Top 20 in ASSETS", () => {
+test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US tech stocks in ASSETS", () => {
   assert.deepEqual(
     ASSETS.map((a) => a.key),
-    ["BTC", "ETH", "XRP", "SP500", "NASDAQ100", "CORONATION"],
+    ["BTC", "ETH", "XRP", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "INTC"],
   );
   const xrp = ASSETS.find((a) => a.key === "XRP");
   assert.deepEqual(xrp, {
@@ -48,10 +48,28 @@ test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, and Coronation Top 20 in ASSE
     url: "https://xrpl.org",
     slug: "xrp",
   });
+  const googl = ASSETS.find((a) => a.key === "GOOGL");
+  assert.deepEqual(googl, {
+    key: "GOOGL",
+    name: "Google",
+    type: "stock",
+    ticker: "googl",
+    yahooSymbol: "GOOGL",
+    stooqSymbol: "googl.us",
+    currency: "USD",
+    url: "https://about.google",
+    quoteUrl: "https://finance.yahoo.com/quote/GOOGL/",
+  });
   assert.equal(assetIconText("XRP"), "XRP");
   assert.equal(assetIconText("NASDAQ100"), "N100");
   assert.equal(assetIconText("CORONATION"), "C20");
   assert.equal(assetIconText("SP500"), "S&P");
+  assert.equal(assetIconText("GOOGL"), "GOOG");
+  assert.equal(assetIconText("AAPL"), "AAPL");
+  assert.equal(assetIconText("MSFT"), "MSFT");
+  assert.equal(assetIconText("AMZN"), "AMZN");
+  assert.equal(assetIconText("NVDA"), "NVDA");
+  assert.equal(assetIconText("INTC"), "INTC");
 });
 
 test("calculates five-year candle extremes and the completed 200-day cycle", () => {

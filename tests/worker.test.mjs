@@ -102,3 +102,55 @@ test("GET /listings falls back to Binance spot ticker when CoinMarketCap returns
     console.error = originalError;
   }
 });
+
+test("GET /history serves US stock history for Google, Apple, Microsoft, Amazon, Nvidia, and Intel", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const expectedSymbols = {
+      googl: "GOOGL",
+      aapl: "AAPL",
+      msft: "MSFT",
+      amzn: "AMZN",
+      nvda: "NVDA",
+      intc: "INTC",
+    };
+    const yesterdayTs = Math.floor((Date.now() - 2 * 86400000) / 1000);
+    for (const [asset, yahooSymbol] of Object.entries(expectedSymbols)) {
+      globalThis.fetch = async (url) => {
+        assert.match(String(url), new RegExp(`finance/chart/${yahooSymbol}\\?range=5y&interval=1d`));
+        return new Response(
+          JSON.stringify({
+            chart: {
+              result: [
+                {
+                  meta: { currency: "USD" },
+                  timestamp: [yesterdayTs],
+                  indicators: { quote: [{ close: [150], high: [152], low: [148] }] },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      };
+
+      const req = new Request(`https://to-invest-dummies.example/history?asset=${asset}`, {
+        headers: { Origin: "http://localhost:4200" },
+      });
+      const res = await worker.fetch(req, {
+        CMC_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.symbol, yahooSymbol);
+      assert.equal(body.currency, "USD");
+      assert.equal(body.points.length, 1);
+      assert.equal(body.points[0][1], 150);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});

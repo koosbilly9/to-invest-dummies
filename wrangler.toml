@@ -11,5 +11,5 @@ name = "CMC_RATE_LIMITER"
 namespace_id = "2026112101"
 
   [ratelimits.simple]
-  limit = 10
+  limit = 30
   period = 60
