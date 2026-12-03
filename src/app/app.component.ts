@@ -1,6 +1,10 @@
 import {
+  AfterViewInit,
+  ChangeDetectorRef,
   Component,
+  ElementRef,
   OnInit,
+  ViewChild,
   ViewEncapsulation,
   computed,
   inject,
@@ -67,6 +71,8 @@ export interface AssetRowView {
   url: string;
   tickerHref: string;
   error: string;
+  flipPass: boolean;
+  flipScoreText: string;
   lowText: string;
   currentText: string;
   currentClass: string;
@@ -80,6 +86,56 @@ export interface AssetRowView {
   fearGreedLabel: string;
   cycleText: string;
   cycleClass: string;
+}
+
+export interface FlipCompetitorPeer {
+  name: string;
+  ticker: string;
+  marketCapBillions: number;
+}
+
+export interface FlipEvaluationView {
+  fPass: boolean;
+  lPass: boolean;
+  iPass: boolean;
+  pPass: boolean;
+  allGreen: boolean;
+  greenCount: number;
+  largestCompetitor: FlipCompetitorPeer | null;
+  competitorSizeRatio: number;
+  isCompetitor10xLarger: boolean;
+  isNumberOneLeader: boolean;
+  disqualifyingLetters: string[];
+  fReason: string;
+  lReason: string;
+  iReason: string;
+  pReason: string;
+}
+
+export interface FlipCardView {
+  key: string;
+  ticker: string;
+  name: string;
+  assetClass: 'CRYPTO' | 'STOCK' | 'INDEX' | 'FUND';
+  sectorTag: string;
+  currency: string;
+  currentPrice: number | null;
+  currentPriceText: string;
+  marketCapBillions: number;
+  marketCapText: string;
+  inPortfolio: boolean;
+  sourceLabel: string;
+  url: string;
+  quoteUrl: string;
+  flip: {
+    financialNotes: string;
+    leadershipNotes: string;
+    industryCategory: string;
+    industryNotes: string;
+    moatDescription: string;
+    candidateMarketCapBillions: number;
+  };
+  evaluation: FlipEvaluationView;
 }
 
 export interface PortfolioEntry {
@@ -550,39 +606,46 @@ export interface PredictionRowView {
                 } @else {
                   @for (row of assetRows(); track row.key) {
                     <tr>
-                      <td>
-                        <div class="asset">
-                          <span class="coin-icon">{{ row.iconText }}</span>
-                          <div>
-                            <div class="asset-name">
-                              @if (row.url) {
-                                <a
-                                  [href]="row.url"
-                                  target="_blank"
-                                  rel="noopener"
-                                  >{{ row.name }}</a
-                                >
-                              } @else {
-                                {{ row.name }}
-                              }
-                            </div>
-                            <div class="asset-sub">
-                              @if (row.tickerHref) {
-                                <a
-                                  [href]="row.tickerHref"
-                                  target="_blank"
-                                  rel="noopener"
-                                  >{{ row.key }}</a
-                                >
-                              } @else {
+                      <td
+                        class="asset-flip-cell"
+                        [class.flip-cell-pass]="row.flipPass"
+                        [class.flip-cell-fail]="!row.flipPass"
+                      >
+                        <button
+                          type="button"
+                          class="asset-flip-trigger"
+                          [attr.aria-label]="
+                            'Open F-L-I-P scorecard for ' +
+                            row.name +
+                            ' (' +
+                            row.flipScoreText +
+                            ')'
+                          "
+                          [title]="
+                            'Click to view F-L-I-P scorecard (' +
+                            row.flipScoreText +
+                            ')'
+                          "
+                          (click)="openFlipCard(row.key)"
+                        >
+                          <div class="asset">
+                            <span
+                              class="coin-icon"
+                              [class.flip-pass]="row.flipPass"
+                              [class.flip-fail]="!row.flipPass"
+                              >{{ row.iconText }}</span
+                            >
+                            <div>
+                              <div class="asset-name">{{ row.name }}</div>
+                              <div class="asset-sub">
                                 {{ row.key }}
-                              }
-                              @if (row.error) {
-                                <div class="asset-sub">{{ row.error }}</div>
-                              }
+                                @if (row.error) {
+                                  <div class="asset-sub">{{ row.error }}</div>
+                                }
+                              </div>
                             </div>
                           </div>
-                        </div>
+                        </button>
                       </td>
                       <td class="value">{{ row.lowText }}</td>
                       <td class="value" [class]="row.currentClass">
@@ -614,7 +677,11 @@ export interface PredictionRowView {
           <div class="legend" aria-label="Indicator definitions">
             <span>
               <i class="dot" aria-hidden="true"></i> Current price below MA 200
-              Dy
+              Dy / F-L-I-P qualified (4/4)
+            </span>
+            <span>
+              <i class="dot red" aria-hidden="true"></i> F-L-I-P disqualified
+              (&lt;4/4) — click asset badge to inspect
             </span>
             <span>
               <i class="dot orange" aria-hidden="true"></i> Within 10% of 5y
@@ -830,13 +897,241 @@ export interface PredictionRowView {
         with the five-year high. Feeds can be delayed or incomplete. This page
         is for education, not financial advice.
       </footer>
+
+      <dialog
+        #flipDialog
+        id="flip-card-dialog"
+        class="flip-dialog"
+        closedby="any"
+        aria-labelledby="flip-dialog-title"
+        (close)="onFlipDialogClose()"
+      >
+        @if (selectedFlipCard(); as card) {
+          <article
+            class="flip-card"
+            [class.flip-card-qualified]="card.evaluation.allGreen"
+            [class.flip-card-disqualified]="!card.evaluation.allGreen"
+          >
+            <div class="flip-card-top">
+              <div class="flip-card-identity">
+                <div class="flip-card-title-row">
+                  <h1 id="flip-dialog-title" class="flip-card-ticker">
+                    {{ card.ticker }}
+                  </h1>
+                  <span
+                    class="flip-class-pill"
+                    [class.is-crypto]="card.assetClass === 'CRYPTO'"
+                    [class.is-stock]="card.assetClass === 'STOCK'"
+                    [class.is-index]="card.assetClass === 'INDEX'"
+                    [class.is-fund]="card.assetClass === 'FUND'"
+                  >
+                    {{ card.assetClass }}
+                  </span>
+                  @if (card.inPortfolio) {
+                    <span class="flip-portfolio-pill">IN PORTFOLIO</span>
+                  }
+                </div>
+                <div class="flip-card-name">{{ card.name }}</div>
+                <div class="flip-card-sector">{{ card.sectorTag }}</div>
+              </div>
+
+              <div class="flip-card-price-col">
+                <div class="flip-card-price-row">
+                  <div class="flip-card-price">{{ card.currentPriceText }}</div>
+                  <form method="dialog" class="flip-inline-form">
+                    <button
+                      type="submit"
+                      value="close"
+                      class="flip-icon-close"
+                      aria-label="Close F-L-I-P scorecard"
+                    >
+                      &times;
+                    </button>
+                  </form>
+                </div>
+                <div class="flip-card-cap">Cap: {{ card.marketCapText }}</div>
+                @if (flipQuoteLoading()) {
+                  <div class="flip-card-syncing">Refreshing live quote…</div>
+                }
+              </div>
+            </div>
+
+            <div class="flip-lights-bar">
+              <div class="flip-lights" aria-label="F-L-I-P pillar scores">
+                <span
+                  class="flip-light"
+                  [class.is-pass]="card.evaluation.fPass"
+                  [class.is-fail]="!card.evaluation.fPass"
+                  [title]="card.evaluation.fReason"
+                  >F</span
+                >
+                <span
+                  class="flip-light"
+                  [class.is-pass]="card.evaluation.lPass"
+                  [class.is-fail]="!card.evaluation.lPass"
+                  [title]="card.evaluation.lReason"
+                  >L</span
+                >
+                <span
+                  class="flip-light"
+                  [class.is-pass]="card.evaluation.iPass"
+                  [class.is-fail]="!card.evaluation.iPass"
+                  [title]="card.evaluation.iReason"
+                  >I</span
+                >
+                <span
+                  class="flip-light"
+                  [class.is-pass]="card.evaluation.pPass"
+                  [class.is-fail]="!card.evaluation.pPass"
+                  [title]="card.evaluation.pReason"
+                  >P</span
+                >
+              </div>
+
+              @if (card.evaluation.allGreen) {
+                <span class="flip-status-badge is-qualified">
+                  BUY LIST QUALIFIED
+                </span>
+              } @else {
+                <span class="flip-status-badge is-disqualified">
+                  DISQUALIFIED ({{
+                    card.evaluation.disqualifyingLetters.join(', ')
+                  }})
+                </span>
+              }
+            </div>
+
+            @if (
+              card.evaluation.isCompetitor10xLarger &&
+              card.evaluation.largestCompetitor
+            ) {
+              <div class="flip-peer-alert" role="alert">
+                <div class="flip-peer-alert-title">
+                  NOT #1 LEADER — Competitor is 10x+ Larger
+                </div>
+                <p class="flip-peer-alert-copy">
+                  {{ card.evaluation.largestCompetitor.ticker }} ({{
+                    formatMarketCap(
+                      card.evaluation.largestCompetitor.marketCapBillions
+                    )
+                  }}) is
+                  <strong>{{ card.evaluation.competitorSizeRatio }}x larger</strong>
+                  than {{ card.ticker }} ({{ card.marketCapText }}).
+                </p>
+              </div>
+            } @else if (card.evaluation.largestCompetitor) {
+              <div class="flip-peer-bar">
+                <span>
+                  Top Peer:
+                  <strong>{{ card.evaluation.largestCompetitor.ticker }}</strong>
+                  ({{
+                    formatMarketCap(
+                      card.evaluation.largestCompetitor.marketCapBillions
+                    )
+                  }})
+                </span>
+                <span
+                  class="flip-peer-rank"
+                  [class.is-leader]="card.evaluation.pPass"
+                  [class.is-trailing]="!card.evaluation.pPass"
+                >
+                  {{
+                    card.evaluation.isNumberOneLeader
+                      ? '#1 Sector Leader'
+                      : 'Peer Ratio: ' +
+                        card.evaluation.competitorSizeRatio +
+                        'x'
+                  }}
+                </span>
+              </div>
+            }
+
+            <ul class="flip-notes-list">
+              <li>
+                <span
+                  class="flip-note-letter"
+                  [class.is-pass]="card.evaluation.fPass"
+                  [class.is-fail]="!card.evaluation.fPass"
+                  >F:</span
+                >
+                <span>{{ card.flip.financialNotes }}</span>
+              </li>
+              <li>
+                <span
+                  class="flip-note-letter"
+                  [class.is-pass]="card.evaluation.lPass"
+                  [class.is-fail]="!card.evaluation.lPass"
+                  >L:</span
+                >
+                <span>{{ card.flip.leadershipNotes }}</span>
+              </li>
+              <li>
+                <span
+                  class="flip-note-letter"
+                  [class.is-pass]="card.evaluation.iPass"
+                  [class.is-fail]="!card.evaluation.iPass"
+                  >I:</span
+                >
+                <span>{{ card.flip.industryCategory }} — {{ card.flip.industryNotes }}</span>
+              </li>
+              <li>
+                <span
+                  class="flip-note-letter"
+                  [class.is-pass]="card.evaluation.pPass"
+                  [class.is-fail]="!card.evaluation.pPass"
+                  >P:</span
+                >
+                <span>{{ card.flip.moatDescription }}</span>
+              </li>
+            </ul>
+
+            <div class="flip-card-footer">
+              <div class="flip-footer-links">
+                @if (card.url) {
+                  <a
+                    class="flip-link-btn"
+                    [href]="card.url"
+                    target="_blank"
+                    rel="noopener"
+                    >Website &#8599;</a
+                  >
+                }
+                @if (card.quoteUrl) {
+                  <a
+                    class="flip-link-btn"
+                    [href]="card.quoteUrl"
+                    target="_blank"
+                    rel="noopener"
+                    >Market Quote &#8599;</a
+                  >
+                }
+                <span class="flip-source-note">{{ card.sourceLabel }}</span>
+              </div>
+              <form method="dialog" class="flip-inline-form">
+                <button
+                  type="submit"
+                  value="close"
+                  class="flip-close-btn"
+                  autofocus
+                >
+                  Close
+                </button>
+              </form>
+            </div>
+          </article>
+        }
+      </dialog>
     </div>
   `,
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, AfterViewInit {
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly core = getCore();
   private nextRowId = 1;
+  private flipLookupSeq = 0;
+
+  @ViewChild('flipDialog') flipDialogRef?: ElementRef<HTMLDialogElement>;
 
   readonly assets: AssetConfig[] = this.core.ASSETS as AssetConfig[];
   readonly loading = signal<boolean>(true);
@@ -845,6 +1140,13 @@ export class AppComponent implements OnInit {
   readonly timestamp = signal<number | null>(null);
   readonly marketData = signal<Record<string, any>>({});
   readonly activeSlice = signal<string | null>(null);
+
+  // F-L-I-P modal state
+  readonly selectedFlipKey = signal<string | null>(null);
+  readonly flipLiveQuotes = signal<
+    Record<string, { price: number; sourceLabel: string }>
+  >({});
+  readonly flipQuoteLoading = signal<boolean>(false);
 
   // Portfolio state
   readonly savedPortfolio = signal<PortfolioEntry[]>([]);
@@ -939,6 +1241,14 @@ export class AppComponent implements OnInit {
       const tickerHref = slug
         ? `https://coinmarketcap.com/currencies/${encodeURIComponent(slug)}/`
         : asset.quoteUrl || '';
+      const flipCard =
+        typeof this.core.getFlipCardData === 'function'
+          ? this.core.getFlipCardData(asset.key, data, this.savedPortfolio())
+          : null;
+      const flipPass = !!(flipCard && flipCard.evaluation?.allGreen);
+      const flipScoreText = flipCard?.evaluation
+        ? `${flipCard.evaluation.greenCount}/4 ${flipPass ? 'Qualified' : 'Disqualified'}`
+        : 'Scorecard';
 
       return {
         key: asset.key,
@@ -947,6 +1257,8 @@ export class AppComponent implements OnInit {
         url: asset.url,
         tickerHref,
         error: result.error || '',
+        flipPass,
+        flipScoreText,
         lowText: this.core.formatPrice(indicators.low, asset.currency),
         currentText: this.core.formatPrice(indicators.current, asset.currency),
         currentClass: [
@@ -1165,6 +1477,20 @@ export class AppComponent implements OnInit {
     }));
   });
 
+  readonly selectedFlipCard = computed<FlipCardView | null>(() => {
+    const key = this.selectedFlipKey();
+    if (!key || typeof this.core.getFlipCardData !== 'function') {
+      return null;
+    }
+    const override = this.flipLiveQuotes()[key] || null;
+    return this.core.getFlipCardData(
+      key,
+      this.marketData(),
+      this.savedPortfolio(),
+      override
+    ) as FlipCardView | null;
+  });
+
   ngOnInit(): void {
     const cachedRate = this.core.readUsdZarDailyCache();
     if (Number.isFinite(cachedRate)) {
@@ -1177,6 +1503,79 @@ export class AppComponent implements OnInit {
     }
     this.ensureUsdZarOpeningRate();
     this.refresh(false);
+  }
+
+  ngAfterViewInit(): void {
+    const dialog = this.flipDialogRef?.nativeElement;
+    if (!dialog || typeof HTMLDialogElement === 'undefined') return;
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const isOutside = (e: PointerEvent) => {
+        const r = dialog.getBoundingClientRect();
+        return (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        );
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutside(e);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e) && dialog.open) {
+          dialog.close();
+        }
+      });
+    }
+  }
+
+  openFlipCard(assetKey: string): void {
+    const key = String(assetKey || '').trim().toUpperCase();
+    if (!key) return;
+    this.selectedFlipKey.set(key);
+    this.cdr.detectChanges();
+    const dialog = this.flipDialogRef?.nativeElement;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+
+    if (typeof this.core.fetchFlipLiveQuote === 'function') {
+      const seq = ++this.flipLookupSeq;
+      this.flipQuoteLoading.set(true);
+      this.core
+        .fetchFlipLiveQuote(key, this.marketData())
+        .then((quote: { price: number; sourceLabel: string } | null) => {
+          if (seq !== this.flipLookupSeq) return;
+          if (quote && Number.isFinite(quote.price) && quote.price > 0) {
+            this.flipLiveQuotes.update((prev) => ({ ...prev, [key]: quote }));
+          }
+        })
+        .catch(() => {
+          // Keep snapshot quote on transient live lookup failure
+        })
+        .finally(() => {
+          if (seq === this.flipLookupSeq) {
+            this.flipQuoteLoading.set(false);
+          }
+        });
+    }
+  }
+
+  onFlipDialogClose(): void {
+    const dialog = this.flipDialogRef?.nativeElement;
+    if (dialog) {
+      dialog.returnValue = '';
+    }
+    this.flipLookupSeq++;
+    this.flipQuoteLoading.set(false);
+    this.selectedFlipKey.set(null);
+  }
+
+  formatMarketCap(billions: number): string {
+    return typeof this.core.formatMarketCapBillions === 'function'
+      ? this.core.formatMarketCapBillions(billions)
+      : `$${billions}B`;
   }
 
   async refresh(forceRefresh: boolean): Promise<void> {

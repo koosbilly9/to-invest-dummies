@@ -752,9 +752,21 @@
           workerPredictions = response.predictions.assets;
         }
         var lookup = {};
+        var cryptoMarketCaps = {};
         response.data.forEach(function (coin) {
-          lookup[String(coin.symbol).toUpperCase()] = coin;
+          var sym = String(coin.symbol).toUpperCase();
+          lookup[sym] = coin;
+          var q = coin.quote && !Array.isArray(coin.quote)
+            ? coin.quote.USD
+            : Array.isArray(coin.quote)
+              ? coin.quote.filter(function (value) { return value && value.symbol === "USD"; })[0]
+              : null;
+          var cap = q && number(q.market_cap);
+          if (Number.isFinite(cap) && cap > 0) {
+            cryptoMarketCaps[sym] = Number((cap / 1e9).toFixed(2));
+          }
         });
+        data.cryptoMarketCaps = cryptoMarketCaps;
         return Promise.all(ASSETS.filter(function (asset) { return asset.type === "crypto"; }).map(function (asset) {
           var item = lookup[asset.key];
           var quote = item && item.quote && !Array.isArray(item.quote)
@@ -776,9 +788,18 @@
               if (Number.isFinite(indicators.low)) indicators.low = Math.min(indicators.low, current);
               if (Number.isFinite(indicators.ma200)) indicators.cycle = current >= indicators.ma200 ? "Bull" : "Bear";
             }
-            data[asset.key] = { slug: item.slug || asset.slug, indicators: indicators };
+            data[asset.key] = {
+              slug: item.slug || asset.slug,
+              marketCapBillions: cryptoMarketCaps[asset.key] || null,
+              indicators: indicators
+            };
           }).catch(function (error) {
-            data[asset.key] = { slug: item.slug || asset.slug, error: "History unavailable", indicators: { current: number(quote.price) } };
+            data[asset.key] = {
+              slug: item.slug || asset.slug,
+              marketCapBillions: cryptoMarketCaps[asset.key] || null,
+              error: "History unavailable",
+              indicators: { current: number(quote.price) }
+            };
             errors.push(asset.key + " history: " + error.message);
           });
         }));
@@ -877,8 +898,10 @@
       var tickerHtml = tickerHref
         ? '<a href="' + escapeHtml(tickerHref) + '" target="_blank" rel="noopener">' + escapeHtml(asset.key) + "</a>"
         : escapeHtml(asset.key);
+      var flipCard = getFlipCardData(asset.key, data);
+      var flipBadgeClass = flipCard && flipCard.evaluation && flipCard.evaluation.allGreen ? "flip-pass" : "flip-fail";
       return "<tr>" +
-        '<td><div class="asset"><span class="coin-icon">' + escapeHtml(assetIconText(asset.key)) + '</span><div><div class="asset-name">' + nameHtml + '</div><div class="asset-sub">' + tickerHtml + status + "</div></div></div></td>" +
+        '<td><div class="asset"><span class="coin-icon ' + flipBadgeClass + '">' + escapeHtml(assetIconText(asset.key)) + '</span><div><div class="asset-name">' + nameHtml + '</div><div class="asset-sub">' + tickerHtml + status + "</div></div></div></td>" +
         '<td class="value">' + formatPrice(result.indicators && result.indicators.low, asset.currency) + "</td>" +
         '<td class="value ' + currentPriceClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.current, asset.currency) + "</td>" +
         '<td class="value ' + percentClass(percentBelow) + '">' + displayPercent(percentBelow) + "</td>" +
@@ -1539,10 +1562,636 @@
     return result;
   }
 
+  var FLIP_PROFILES = {
+    BTC: {
+      ticker: "BTC",
+      name: "Bitcoin",
+      assetClass: "CRYPTO",
+      sectorTag: "L1 Monetary Network & Digital Gold",
+      defaultPrice: 94500,
+      currency: "USD",
+      flip: {
+        cashBillions: 0,
+        totalDebtBillions: 0,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 1870,
+        annualEmissionRatePercent: 0.83,
+        emissionSustainable: true,
+        financialNotes: "21M hard cap; post-2024 halving supply emission is ~0.83%/yr (lower than gold) with institutional ETF inflows.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 5.0,
+        leadershipNotes: "Immutable, credibly neutral protocol with zero VC unlock overhang or central foundation risk.",
+        leadershipPass: true,
+        industryCategory: "Digital Store of Value / Monetary Network",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Global 24/7 sovereign-grade bearer settlement asset and treasury reserve collateral.",
+        candidateMarketCapBillions: 1870,
+        competitors: [
+          { name: "Ethereum", ticker: "ETH", marketCapBillions: 348 },
+          { name: "Solana", ticker: "SOL", marketCapBillions: 108 },
+          { name: "XRP", ticker: "XRP", marketCapBillions: 135 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "Undisputed #1 crypto asset (~58% dominance), highest PoW hash-rate security, and sovereign/ETF adoption.",
+        profitableOrClearPath: true
+      }
+    },
+    ETH: {
+      ticker: "ETH",
+      name: "Ethereum",
+      assetClass: "CRYPTO",
+      sectorTag: "L1 Smart Contract & Stablecoin Settlement",
+      defaultPrice: 2890,
+      currency: "USD",
+      flip: {
+        cashBillions: 0,
+        totalDebtBillions: 0,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 68.5,
+        annualEmissionRatePercent: 0.35,
+        emissionSustainable: true,
+        financialNotes: "$68.5B+ DeFi TVL + $100B+ stablecoin float; EIP-1559 fee burn keeps net issuance near zero/deflationary.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 8.5,
+        leadershipNotes: "Vitalik Buterin & core developer ecosystem aligned on L2 rollup-centric scaling roadmap.",
+        leadershipPass: true,
+        industryCategory: "L1 Blockchain Settlement & Smart Contracts",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Settles the majority of global tokenized RWAs, stablecoins (USDC/USDT), and institutional L2 rollups (Base, Arbitrum).",
+        candidateMarketCapBillions: 348,
+        competitors: [
+          { name: "Solana", ticker: "SOL", marketCapBillions: 108 },
+          { name: "Cardano", ticker: "ADA", marketCapBillions: 28 },
+          { name: "Avalanche", ticker: "AVAX", marketCapBillions: 14 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 smart-contract settlement layer with 3.2x market cap lead over Solana and deepest EVM liquidity moat.",
+        profitableOrClearPath: true
+      }
+    },
+    XRP: {
+      ticker: "XRP",
+      name: "XRP",
+      assetClass: "CRYPTO",
+      sectorTag: "Cross-Border Payments & XRPL Settlement Ledger",
+      defaultPrice: 1.2,
+      currency: "USD",
+      flip: {
+        cashBillions: 0,
+        totalDebtBillions: 0,
+        positiveFreeCashFlow: false,
+        tvlOrTreasuryBillions: 0.1,
+        annualEmissionRatePercent: 4.5,
+        emissionSustainable: false,
+        financialNotes: "Fails F: DeFi TVL (~$0.1B) is below $5B threshold and Ripple Labs monthly escrow unlocks create ~4.5% annual supply dilution.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 38.0,
+        leadershipNotes: "Ripple Labs leadership & co-founders retain major escrow stake and institutional banking focus.",
+        leadershipPass: true,
+        industryCategory: "L1 Blockchain Settlement & Smart Contracts",
+        tuesdayToWednesdayPass: false,
+        industryNotes: "Fails I: Global cross-border payments still run primarily on SWIFT and USD stablecoin rails; banking continues Wednesday.",
+        candidateMarketCapBillions: 135,
+        competitors: [
+          { name: "Bitcoin", ticker: "BTC", marketCapBillions: 1870 },
+          { name: "Ethereum", ticker: "ETH", marketCapBillions: 348 },
+          { name: "Solana", ticker: "SOL", marketCapBillions: 108 }
+        ],
+        dominantTier1MoatOverride: false,
+        moatDescription: "Fails P: Trails Bitcoin by >10x and Ethereum in global crypto settlement market cap without #1 network dominance.",
+        profitableOrClearPath: true
+      }
+    },
+    SP500: {
+      ticker: "SP500",
+      name: "S&P 500",
+      assetClass: "INDEX",
+      sectorTag: "US Large-Cap Core Equity Benchmark (500 Leaders)",
+      defaultPrice: 6000,
+      currency: "USD",
+      flip: {
+        cashBillions: 2100,
+        totalDebtBillions: 1800,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "Aggregates the 500 largest profitable US corporations with trillions in combined cash reserves and free cash flow.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 4.5,
+        leadershipNotes: "Rules-based S&P Dow Jones Index committee backed by top US founder & executive benches.",
+        leadershipPass: true,
+        industryCategory: "Broad Market Equity Benchmark",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Primary benchmark for global pensions, ETFs, and retirement capital — global markets rely on S&P 500 pricing.",
+        candidateMarketCapBillions: 50000,
+        competitors: [
+          { name: "Nasdaq 100", ticker: "NDX", marketCapBillions: 26000 },
+          { name: "Dow Jones 30", ticker: "DJI", marketCapBillions: 17500 },
+          { name: "Russell 2000", ticker: "RUT", marketCapBillions: 3200 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 global equity benchmark (~$50T combined cap) with strict profitability inclusion criteria and self-cleansing weighting.",
+        profitableOrClearPath: true
+      }
+    },
+    NASDAQ100: {
+      ticker: "NASDAQ100",
+      name: "Nasdaq 100",
+      assetClass: "INDEX",
+      sectorTag: "Top 100 Non-Financial Innovation & Tech Leaders",
+      defaultPrice: 21000,
+      currency: "USD",
+      flip: {
+        cashBillions: 850,
+        totalDebtBillions: 480,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "Led by cash-fortress mega-cap technology leaders generating $400B+ combined annual free cash flow.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 6.2,
+        leadershipNotes: "Concentrated in founder-led and visionary technology platforms (NVDA, MSFT, AAPL, AMZN, GOOGL, META).",
+        leadershipPass: true,
+        industryCategory: "AI & Compute Infrastructure",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Houses the world's essential cloud, semiconductor, search, and digital commerce backbone.",
+        candidateMarketCapBillions: 26000,
+        competitors: [
+          { name: "S&P 500", ticker: "SPX", marketCapBillions: 50000 },
+          { name: "Dow Jones 30", ticker: "DJI", marketCapBillions: 17500 },
+          { name: "Russell 2000", ticker: "RUT", marketCapBillions: 3200 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "Tier-1 global innovation index (~$26T cap) capturing the dominant AI, cloud, and software monopolies.",
+        profitableOrClearPath: true
+      }
+    },
+    CORONATION: {
+      ticker: "CORONATION",
+      name: "Coronation Top 20",
+      assetClass: "FUND",
+      sectorTag: "South African Concentrated Active Equity Unit Trust (CNTF)",
+      defaultPrice: 250,
+      currency: "ZAR",
+      flip: {
+        cashBillions: 1.9,
+        totalDebtBillions: 0.4,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "Concentrated portfolio of top 20 JSE-listed blue chips with solid underlying dividend & earnings coverage.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 25.0,
+        leadershipNotes: "Coronation Fund Managers features long-tenured SA investment team with significant staff equity ownership.",
+        leadershipPass: true,
+        industryCategory: "Discretionary / Non-Critical Consumer",
+        tuesdayToWednesdayPass: false,
+        industryNotes: "Fails I: Regional active unit trust — investors have abundant passive and global ETF substitutes.",
+        candidateMarketCapBillions: 1.9,
+        competitors: [
+          { name: "S&P 500 ETF", ticker: "SPY", marketCapBillions: 620 },
+          { name: "Allan Gray Equity", ticker: "AGEF", marketCapBillions: 2.5 },
+          { name: "Satrix Top 40", ticker: "STX40", marketCapBillions: 1.1 }
+        ],
+        dominantTier1MoatOverride: false,
+        moatDescription: "Fails P: Regional SA active fund (~$1.9B AUM) is >300x smaller than flagship global benchmarks like SPY ($620B).",
+        profitableOrClearPath: true
+      }
+    },
+    GOOGL: {
+      ticker: "GOOGL",
+      name: "Alphabet Inc.",
+      assetClass: "STOCK",
+      sectorTag: "Search, AI Compute & Cloud Infrastructure",
+      defaultPrice: 182.5,
+      currency: "USD",
+      flip: {
+        cashBillions: 93.2,
+        totalDebtBillions: 13.2,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$93B+ cash fortress vs $13B debt; $70B+ annual free cash flow self-funds AI capex.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 11.4,
+        leadershipNotes: "Page & Brin hold super-voting control & active AI oversight; deep institutional R&D alignment.",
+        leadershipPass: true,
+        industryCategory: "AI & Compute Infrastructure",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "If Google Search, Android, YouTube, and GCP vanished Tuesday, global commerce & navigation halt Wednesday.",
+        candidateMarketCapBillions: 2240,
+        competitors: [
+          { name: "Meta Platforms", ticker: "META", marketCapBillions: 1480 },
+          { name: "Baidu Inc.", ticker: "BIDU", marketCapBillions: 32 },
+          { name: "Snap Inc.", ticker: "SNAP", marketCapBillions: 18 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "90%+ global search share, custom TPU silicon moat, YouTube distribution monopoly, and hyperscale cloud.",
+        profitableOrClearPath: true
+      }
+    },
+    AAPL: {
+      ticker: "AAPL",
+      name: "Apple Inc.",
+      assetClass: "STOCK",
+      sectorTag: "Global iOS Hardware & Services Ecosystem",
+      defaultPrice: 245.9,
+      currency: "USD",
+      flip: {
+        cashBillions: 156.0,
+        totalDebtBillions: 96.0,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$156B cash & marketable securities; $108B+ annual free cash flow powering massive buybacks.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 1.4,
+        leadershipNotes: "Tim Cook & executive bench deeply aligned with multi-decade capital return & silicon integration.",
+        leadershipPass: true,
+        industryCategory: "Consumer Hardware & Ecosystem",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "2.2B+ active iOS devices power global daily communication, Apple Pay, authentication, and enterprise mobility.",
+        candidateMarketCapBillions: 3520,
+        competitors: [
+          { name: "Samsung Electronics", ticker: "SSNLF", marketCapBillions: 265 },
+          { name: "Xiaomi Corp", ticker: "XIACY", marketCapBillions: 92 },
+          { name: "Dell Technologies", ticker: "DELL", marketCapBillions: 88 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 consumer hardware & services ecosystem globally, capturing >80% of global smartphone profit pool.",
+        profitableOrClearPath: true
+      }
+    },
+    MSFT: {
+      ticker: "MSFT",
+      name: "Microsoft Corporation",
+      assetClass: "STOCK",
+      sectorTag: "Azure Cloud Backbone & Enterprise Software Monopoly",
+      defaultPrice: 428.5,
+      currency: "USD",
+      flip: {
+        cashBillions: 78.4,
+        totalDebtBillions: 44.9,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "AAA-rated balance sheet ($78.4B cash vs $44.9B debt) generating $74B+ annual free cash flow.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 1.5,
+        leadershipNotes: "Satya Nadella transformed Microsoft into an AI & Azure cloud powerhouse with deep long-term equity alignment.",
+        leadershipPass: true,
+        industryCategory: "Cloud & Hyperscale Backbone",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "If Windows, Azure, Office 365, and GitHub vanished Tuesday, global enterprise & government IT stops Wednesday.",
+        candidateMarketCapBillions: 3180,
+        competitors: [
+          { name: "Amazon.com Inc.", ticker: "AMZN", marketCapBillions: 2390 },
+          { name: "Alphabet Inc.", ticker: "GOOGL", marketCapBillions: 2240 },
+          { name: "Oracle Corporation", ticker: "ORCL", marketCapBillions: 510 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 enterprise software + hyperscale cloud lock-in across Fortune 500.",
+        profitableOrClearPath: true
+      }
+    },
+    AMZN: {
+      ticker: "AMZN",
+      name: "Amazon.com Inc.",
+      assetClass: "STOCK",
+      sectorTag: "AWS Cloud Backbone & Global Logistics",
+      defaultPrice: 228.4,
+      currency: "USD",
+      flip: {
+        cashBillions: 88.0,
+        totalDebtBillions: 54.0,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$88B liquidity with surging operating cash flow exceeding $110B TTM.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 9.2,
+        leadershipNotes: "Jeff Bezos remains Executive Chair and largest shareholder (~9.2%); Day-1 capital allocation culture.",
+        leadershipPass: true,
+        industryCategory: "Cloud & Hyperscale Backbone",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "AWS powers ~32% of the internet backbone; US logistics network delivers daily essentials within 24 hours.",
+        candidateMarketCapBillions: 2390,
+        competitors: [
+          { name: "Walmart Inc.", ticker: "WMT", marketCapBillions: 690 },
+          { name: "Shopify Inc.", ticker: "SHOP", marketCapBillions: 138 },
+          { name: "eBay Inc.", ticker: "EBAY", marketCapBillions: 31 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "Unmatched AWS enterprise cloud lock-in + robotics fulfillment network that would cost $500B+ to replicate.",
+        profitableOrClearPath: true
+      }
+    },
+    NVDA: {
+      ticker: "NVDA",
+      name: "NVIDIA Corporation",
+      assetClass: "STOCK",
+      sectorTag: "AI Accelerated Computing & CUDA Monopoly",
+      defaultPrice: 138.6,
+      currency: "USD",
+      flip: {
+        cashBillions: 38.5,
+        totalDebtBillions: 8.5,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$38.5B cash vs $8.5B debt; 55%+ net margins generating $60B+ annual FCF.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 3.8,
+        leadershipNotes: "Founder & CEO Jensen Huang has led NVIDIA since 1993 with ~$120B personal skin in the game.",
+        leadershipPass: true,
+        industryCategory: "Semiconductors & Foundry",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Powers >85% of global AI training and inference data centers.",
+        candidateMarketCapBillions: 3380,
+        competitors: [
+          { name: "Advanced Micro Devices", ticker: "AMD", marketCapBillions: 225 },
+          { name: "Intel Corporation", ticker: "INTC", marketCapBillions: 102 },
+          { name: "Broadcom Inc.", ticker: "AVGO", marketCapBillions: 810 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "Full-stack CUDA software ecosystem + NVLink rack architecture with 15x lead over AMD.",
+        profitableOrClearPath: true
+      }
+    },
+    INTC: {
+      ticker: "INTC",
+      name: "Intel Corporation",
+      assetClass: "STOCK",
+      sectorTag: "Legacy x86 Semiconductors & Foundry Turnaround",
+      defaultPrice: 23.8,
+      currency: "USD",
+      flip: {
+        cashBillions: 24.1,
+        totalDebtBillions: 50.2,
+        positiveFreeCashFlow: false,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: false,
+        financialNotes: "Fails F: $50.2B total debt vs $24.1B cash with negative FCF from heavy foundry capex losses.",
+        founderLedOrAligned: false,
+        insiderOwnershipPercent: 0.15,
+        leadershipNotes: "Fails L: Non-founder turnaround regimes with minimal insider ownership (<0.2%) and decade of missed nodes.",
+        leadershipPass: false,
+        industryCategory: "Semiconductors & Foundry",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Passes I: x86 CPUs still run legacy enterprise servers and PCs globally.",
+        candidateMarketCapBillions: 102,
+        competitors: [
+          { name: "NVIDIA Corporation", ticker: "NVDA", marketCapBillions: 3380 },
+          { name: "Taiwan Semiconductor", ticker: "TSM", marketCapBillions: 985 },
+          { name: "Advanced Micro Devices", ticker: "AMD", marketCapBillions: 225 }
+        ],
+        dominantTier1MoatOverride: false,
+        moatDescription: "Fails P: NVIDIA is 33.1x larger and TSMC is 9.7x larger; Intel lost #1 process & AI compute leadership.",
+        profitableOrClearPath: false
+      }
+    }
+  };
+
+  function evaluateFlipScorecard(assetClass, flip) {
+    var fPass = false;
+    var fReason = "";
+    if (assetClass === "CRYPTO") {
+      fPass = typeof flip.financialPassOverride === "boolean"
+        ? flip.financialPassOverride
+        : !!(flip.emissionSustainable && flip.tvlOrTreasuryBillions >= 5 && flip.annualEmissionRatePercent <= 4.0);
+      fReason = fPass
+        ? "Sustainable network economics ($" + Number(flip.tvlOrTreasuryBillions).toFixed(1) + "B TVL/Reserve, " + Number(flip.annualEmissionRatePercent).toFixed(2) + "% emission)"
+        : "Unsustainable tokenomics ($" + Number(flip.tvlOrTreasuryBillions).toFixed(1) + "B TVL, " + Number(flip.annualEmissionRatePercent).toFixed(2) + "% dilution)";
+    } else {
+      fPass = typeof flip.financialPassOverride === "boolean"
+        ? flip.financialPassOverride
+        : !!(flip.positiveFreeCashFlow && (flip.cashBillions >= flip.totalDebtBillions * 0.5 || flip.cashBillions >= 15));
+      fReason = fPass
+        ? "Fortress balance sheet ($" + Number(flip.cashBillions).toFixed(1) + "B cash vs $" + Number(flip.totalDebtBillions).toFixed(1) + "B debt, FCF+)"
+        : "Weak survival runway ($" + Number(flip.cashBillions).toFixed(1) + "B cash vs $" + Number(flip.totalDebtBillions).toFixed(1) + "B debt, " +
+          (flip.positiveFreeCashFlow ? "high leverage" : "negative FCF / cash burn") + ")";
+    }
+
+    var lPass = !!(flip.leadershipPass && (flip.founderLedOrAligned || flip.insiderOwnershipPercent >= 1.0));
+    var lReason = lPass
+      ? (flip.founderLedOrAligned ? "Founder/Visionary-aligned" : "Aligned operators") + " (" + Number(flip.insiderOwnershipPercent).toFixed(1) + "% skin in the game)"
+      : "Weak leadership alignment / mercenary management (" + Number(flip.insiderOwnershipPercent).toFixed(1) + "% insider ownership)";
+
+    var iPass = !!(flip.tuesdayToWednesdayPass && flip.industryCategory !== "Discretionary / Non-Critical Consumer");
+    var iReason = iPass
+      ? "Passes Tuesday-to-Wednesday Test (" + flip.industryCategory + ")"
+      : "Fails Tuesday-to-Wednesday Test — world moves on Wednesday (" + flip.industryCategory + ")";
+
+    var validCompetitors = (Array.isArray(flip.competitors) ? flip.competitors : []).filter(function (c) {
+      return c && Number.isFinite(Number(c.marketCapBillions)) && Number(c.marketCapBillions) > 0;
+    });
+    var largestCompetitor = validCompetitors.length
+      ? validCompetitors.slice().sort(function (a, b) { return b.marketCapBillions - a.marketCapBillions; })[0]
+      : null;
+
+    var candidateCap = Math.max(0.01, Number(flip.candidateMarketCapBillions) || 0.01);
+    var competitorSizeRatio = largestCompetitor
+      ? Number((largestCompetitor.marketCapBillions / candidateCap).toFixed(2))
+      : 0;
+    var isCompetitor10xLarger = competitorSizeRatio >= 10;
+    var isNumberOneLeader = !largestCompetitor || candidateCap >= largestCompetitor.marketCapBillions;
+    var leadsOrTier1Moat = isNumberOneLeader || (!!flip.dominantTier1MoatOverride && competitorSizeRatio < 3.5);
+    var pPass = !isCompetitor10xLarger && leadsOrTier1Moat && !!flip.profitableOrClearPath;
+
+    var pReason = "";
+    if (isCompetitor10xLarger && largestCompetitor) {
+      pReason = "NOT #1 LEADER — Competitor " + largestCompetitor.ticker + " is " + competitorSizeRatio.toFixed(1) + "x larger ($" + largestCompetitor.marketCapBillions + "B vs $" + flip.candidateMarketCapBillions + "B)";
+    } else if (!leadsOrTier1Moat && largestCompetitor) {
+      pReason = "Lacks #1 Dominance — Trails " + largestCompetitor.ticker + " by " + competitorSizeRatio.toFixed(1) + "x without Tier-1 monopoly moat";
+    } else if (!flip.profitableOrClearPath) {
+      pReason = "Unproven unit economics — lacks profitability or clear path to profit";
+    } else {
+      pReason = isNumberOneLeader
+        ? "#1 Sector Leader ($" + flip.candidateMarketCapBillions + "B cap) with profitable moat"
+        : "Tier-1 Dominant Moat ($" + flip.candidateMarketCapBillions + "B cap) & profitable core";
+    }
+
+    var disqualifyingLetters = [];
+    if (!fPass) disqualifyingLetters.push("F");
+    if (!lPass) disqualifyingLetters.push("L");
+    if (!iPass) disqualifyingLetters.push("I");
+    if (!pPass) disqualifyingLetters.push("P");
+
+    var greenCount = [fPass, lPass, iPass, pPass].filter(Boolean).length;
+    return {
+      fPass: fPass,
+      lPass: lPass,
+      iPass: iPass,
+      pPass: pPass,
+      allGreen: greenCount === 4,
+      greenCount: greenCount,
+      largestCompetitor: largestCompetitor,
+      competitorSizeRatio: competitorSizeRatio,
+      isCompetitor10xLarger: isCompetitor10xLarger,
+      isNumberOneLeader: isNumberOneLeader,
+      disqualifyingLetters: disqualifyingLetters,
+      fReason: fReason,
+      lReason: lReason,
+      iReason: iReason,
+      pReason: pReason
+    };
+  }
+
+  function formatMarketCapBillions(billions) {
+    var val = number(billions);
+    if (!Number.isFinite(val) || val <= 0) return "—";
+    if (val >= 1000) {
+      var trillions = val / 1000;
+      return "$" + (trillions >= 10 ? trillions.toFixed(1) : trillions.toFixed(2)) + "T";
+    }
+    return "$" + (val >= 100 ? Math.round(val).toLocaleString() : Number(val.toFixed(1)).toLocaleString()) + "B";
+  }
+
+  function getFlipCardData(assetKey, marketData, portfolioEntries, liveQuoteOverride) {
+    var upper = String(assetKey || "").trim().toUpperCase();
+    var profile = FLIP_PROFILES[upper];
+    var asset = ASSETS.filter(function (a) { return a.key === upper; })[0] || null;
+    if (!profile && !asset) return null;
+
+    var mData = marketData || {};
+    var record = mData[upper] || {};
+    var indicators = record.indicators || {};
+    var cryptoCaps = mData.cryptoMarketCaps || {};
+
+    var baseFlip = profile ? profile.flip : {
+      cashBillions: 10,
+      totalDebtBillions: 5,
+      positiveFreeCashFlow: true,
+      tvlOrTreasuryBillions: 10,
+      annualEmissionRatePercent: 1.5,
+      emissionSustainable: true,
+      financialNotes: "Review balance sheet survival runway.",
+      founderLedOrAligned: true,
+      insiderOwnershipPercent: 5,
+      leadershipNotes: "Review leadership skin in the game.",
+      leadershipPass: true,
+      industryCategory: "AI & Compute Infrastructure",
+      tuesdayToWednesdayPass: true,
+      industryNotes: "Review Tuesday-to-Wednesday mission-critical status.",
+      candidateMarketCapBillions: 50,
+      competitors: [],
+      dominantTier1MoatOverride: false,
+      moatDescription: "Compare market cap against sector #1 leader.",
+      profitableOrClearPath: true
+    };
+
+    var flip = Object.assign({}, baseFlip);
+    if (record.marketCapBillions && Number.isFinite(record.marketCapBillions) && record.marketCapBillions > 0) {
+      flip.candidateMarketCapBillions = record.marketCapBillions;
+    } else if (cryptoCaps[upper] && Number.isFinite(cryptoCaps[upper]) && cryptoCaps[upper] > 0) {
+      flip.candidateMarketCapBillions = cryptoCaps[upper];
+    }
+
+    flip.competitors = (Array.isArray(baseFlip.competitors) ? baseFlip.competitors : []).map(function (peer) {
+      var peerTicker = String(peer.ticker || "").toUpperCase();
+      var livePeerCap = cryptoCaps[peerTicker];
+      return {
+        name: peer.name,
+        ticker: peer.ticker,
+        marketCapBillions: Number.isFinite(livePeerCap) && livePeerCap > 0 ? livePeerCap : peer.marketCapBillions
+      };
+    });
+
+    var assetClass = profile ? profile.assetClass : (asset && asset.type === "crypto" ? "CRYPTO" : "STOCK");
+    var evaluation = evaluateFlipScorecard(assetClass, flip);
+
+    var livePrice = liveQuoteOverride && Number.isFinite(number(liveQuoteOverride.price)) && number(liveQuoteOverride.price) > 0
+      ? number(liveQuoteOverride.price)
+      : (Number.isFinite(number(indicators.current)) && number(indicators.current) > 0
+        ? number(indicators.current)
+        : (profile ? profile.defaultPrice : null));
+
+    var currency = (asset && asset.currency) || (profile && profile.currency) || "USD";
+    var inPortfolio = Array.isArray(portfolioEntries) && portfolioEntries.some(function (entry) {
+      return String(entry && entry.ticker || "").trim().toUpperCase() === upper && parseNumericField(entry.amountBought) > 0;
+    });
+
+    var slug = record.slug || (asset && asset.slug);
+    var quoteUrl = slug
+      ? "https://coinmarketcap.com/currencies/" + encodeURIComponent(slug) + "/"
+      : (asset && asset.quoteUrl) || "";
+
+    return {
+      key: upper,
+      ticker: profile ? profile.ticker : upper,
+      name: (liveQuoteOverride && liveQuoteOverride.name) || (profile && profile.name) || (asset && asset.name) || upper,
+      assetClass: assetClass,
+      sectorTag: (profile && profile.sectorTag) || "Market Asset",
+      currency: currency,
+      currentPrice: livePrice,
+      currentPriceText: formatPrice(livePrice, currency),
+      marketCapBillions: flip.candidateMarketCapBillions,
+      marketCapText: formatMarketCapBillions(flip.candidateMarketCapBillions),
+      inPortfolio: inPortfolio,
+      sourceLabel: (liveQuoteOverride && liveQuoteOverride.sourceLabel) || "Institutional F-L-I-P + Shortlist Snapshot",
+      url: (asset && asset.url) || "",
+      quoteUrl: quoteUrl,
+      flip: flip,
+      evaluation: evaluation
+    };
+  }
+
+  function fetchFlipLiveQuote(assetKey, marketData) {
+    var upper = String(assetKey || "").trim().toUpperCase();
+    var asset = ASSETS.filter(function (a) { return a.key === upper; })[0];
+    if (!asset) return Promise.resolve(null);
+
+    if (asset.type === "crypto" && asset.symbol) {
+      return cryptoLatestPrice(asset.symbol).then(function (price) {
+        return {
+          price: price,
+          sourceLabel: "Institutional F-L-I-P + Live Binance Quote"
+        };
+      }).catch(function () {
+        var existing = marketData && marketData[upper] && marketData[upper].indicators && marketData[upper].indicators.current;
+        return Number.isFinite(existing) ? { price: existing, sourceLabel: "Institutional F-L-I-P + Shortlist Snapshot" } : null;
+      });
+    }
+
+    if (asset.yahooSymbol) {
+      var chartUrl = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(asset.yahooSymbol) + "?range=5d&interval=1d";
+      var proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(chartUrl);
+      return requestJson(proxyUrl).then(function (payload) {
+        var meta = payload && payload.chart && Array.isArray(payload.chart.result) && payload.chart.result[0] && payload.chart.result[0].meta;
+        var price = meta && number(meta.regularMarketPrice);
+        if (!Number.isFinite(price) || price <= 0) throw new Error("Invalid Yahoo quote");
+        return {
+          price: price,
+          sourceLabel: "Institutional F-L-I-P + Live Yahoo Finance Quote"
+        };
+      }).catch(function () {
+        var existing = marketData && marketData[upper] && marketData[upper].indicators && marketData[upper].indicators.current;
+        return Number.isFinite(existing) ? { price: existing, sourceLabel: "Institutional F-L-I-P + Shortlist Snapshot" } : null;
+      });
+    }
+
+    var fallbackPrice = marketData && marketData[upper] && marketData[upper].indicators && marketData[upper].indicators.current;
+    return Promise.resolve(
+      Number.isFinite(fallbackPrice)
+        ? { price: fallbackPrice, sourceLabel: "Institutional F-L-I-P + Moneyweb NAV" }
+        : null
+    );
+  }
+
   var api = {
     ASSETS: ASSETS,
     COMMON_CRYPTO_NAMES: COMMON_CRYPTO_NAMES,
     CRYPTO_PREDICTION_PROFILES: CRYPTO_PREDICTION_PROFILES,
+    FLIP_PROFILES: FLIP_PROFILES,
     MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
     PORTFOLIO_COOKIE_KEY: PORTFOLIO_COOKIE_KEY,
     PREDICTIONS_CACHE_KEY: PREDICTIONS_CACHE_KEY,
@@ -1559,11 +2208,15 @@
     currentDayKey: currentDayKey,
     currentPriceClass: currentPriceClass,
     displayPercent: displayPercent,
+    evaluateFlipScorecard: evaluateFlipScorecard,
     evaluatePredictionsOnPriceCheck: evaluatePredictionsOnPriceCheck,
+    fetchFlipLiveQuote: fetchFlipLiveQuote,
     fetchMarketSnapshot: fetchMarketSnapshot,
     fetchPortfolioPrices: fetchPortfolioPrices,
     fetchUsdZarOpeningRate: fetchUsdZarOpeningRate,
+    formatMarketCapBillions: formatMarketCapBillions,
     formatPrice: formatPrice,
+    getFlipCardData: getFlipCardData,
     ma200ValueClass: ma200ValueClass,
     normalizePortfolioEntry: normalizePortfolioEntry,
     parseMoneywebGraph: parseMoneywebGraph,

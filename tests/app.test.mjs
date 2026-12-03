@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const {
   ASSETS,
+  FLIP_PROFILES,
   PORTFOLIO_COOKIE_KEY,
   USD_ZAR_CACHE_KEY,
   assetIconText,
@@ -14,9 +15,13 @@ const {
   calculatePredictionPortfolioTotals,
   calculatePredictionPortfolioValues,
   calculateIndicators,
+  evaluateFlipScorecard,
   evaluatePredictionsOnPriceCheck,
+  fetchFlipLiveQuote,
   fetchPortfolioPrices,
   fetchUsdZarOpeningRate,
+  formatMarketCapBillions,
+  getFlipCardData,
   parseMoneywebGraph,
   parsePortfolioCsv,
   parseStooqCsv,
@@ -486,4 +491,96 @@ test("sums total loaded portfolio USD and ZAR values across each predicted horiz
   const totalsNoFx = calculatePredictionPortfolioTotals(predictionRows, entries, null);
   assert.ok(Math.abs(totalsNoFx.bear1y.usd - expectedBear1yUsd) < 1e-6);
   assert.equal(totalsNoFx.bear1y.zar, null);
+});
+
+test("evaluates F-L-I-P scorecards for all shortlist assets and maps green/red status accurately", () => {
+  for (const asset of ASSETS) {
+    assert.ok(FLIP_PROFILES[asset.key], `Missing FLIP profile for ${asset.key}`);
+    const card = getFlipCardData(asset.key, {
+      [asset.key]: { indicators: { current: 123.45 } },
+    });
+    assert.ok(card);
+    assert.equal(card.key, asset.key);
+    assert.equal(card.currentPrice, 123.45);
+    assert.ok(card.evaluation.greenCount >= 0 && card.evaluation.greenCount <= 4);
+  }
+
+  const ethCard = getFlipCardData(
+    "ETH",
+    {
+      ETH: { indicators: { current: 2890 }, marketCapBillions: 350 },
+      cryptoMarketCaps: { ETH: 350, SOL: 110, ADA: 30, AVAX: 15 },
+    },
+    [{ date: "2026-01-15", exchange: "Coinbase", ticker: "ETH", priceBought: 2600, amountBought: 2 }],
+  );
+  assert.equal(ethCard.evaluation.allGreen, true);
+  assert.equal(ethCard.evaluation.greenCount, 4);
+  assert.equal(ethCard.inPortfolio, true);
+  assert.equal(ethCard.marketCapBillions, 350);
+  assert.equal(ethCard.evaluation.largestCompetitor.ticker, "SOL");
+  assert.equal(ethCard.evaluation.largestCompetitor.marketCapBillions, 110);
+  assert.equal(ethCard.evaluation.isNumberOneLeader, true);
+
+  const xrpCard = getFlipCardData("XRP", {
+    XRP: { indicators: { current: 0.90637 }, marketCapBillions: 52 },
+    cryptoMarketCaps: { BTC: 1850, ETH: 350, SOL: 110, XRP: 52 },
+  });
+  assert.equal(xrpCard.evaluation.allGreen, false);
+  assert.equal(xrpCard.evaluation.fPass, false);
+  assert.equal(xrpCard.evaluation.pPass, false);
+  assert.equal(xrpCard.evaluation.isCompetitor10xLarger, true);
+  assert.equal(xrpCard.inPortfolio, false);
+
+  const intcCard = getFlipCardData("INTC", {});
+  assert.equal(intcCard.evaluation.allGreen, false);
+  assert.deepEqual(intcCard.evaluation.disqualifyingLetters, ["F", "L", "P"]);
+  assert.equal(intcCard.evaluation.isCompetitor10xLarger, true);
+
+  const nvdaEval = evaluateFlipScorecard("STOCK", FLIP_PROFILES.NVDA.flip);
+  assert.equal(nvdaEval.allGreen, true);
+  assert.equal(formatMarketCapBillions(3380), "$3.38T");
+  assert.equal(formatMarketCapBillions(348), "$348B");
+});
+
+test("enriches F-L-I-P card quotes using existing Binance and Yahoo endpoints without a new worker", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      const str = String(url);
+      if (str.includes("binance.vision")) {
+        assert.match(str, /symbol=XRPUSDT/);
+        return new Response(JSON.stringify({ symbol: "XRPUSDT", price: "1.42" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (str.includes("query1.finance.yahoo.com")) {
+        return new Response(
+          JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 195.5 } }] } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      throw new Error("Unexpected URL: " + str);
+    };
+
+    const xrpQuote = await fetchFlipLiveQuote("XRP", {});
+    assert.equal(xrpQuote.price, 1.42);
+    assert.match(xrpQuote.sourceLabel, /Binance/);
+
+    const googlQuote = await fetchFlipLiveQuote("GOOGL", {});
+    assert.equal(googlQuote.price, 195.5);
+    assert.match(googlQuote.sourceLabel, /Yahoo/);
+
+    // Falls back cleanly to existing shortlist snapshot if live fetch fails
+    globalThis.fetch = async () => {
+      throw new Error("Network offline");
+    };
+    const fallbackQuote = await fetchFlipLiveQuote("GOOGL", {
+      GOOGL: { indicators: { current: 181.25 } },
+    });
+    assert.equal(fallbackQuote.price, 181.25);
+    assert.match(fallbackQuote.sourceLabel, /Snapshot/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

@@ -169,7 +169,37 @@ tbody th.row-header { color: inherit; font-size: inherit; font-weight: inherit; 
 td:first-child[colspan] { text-align: left; }
 tbody tr:hover td, tbody tr:hover th { background: color-mix(in srgb, var(--green-soft) 46%, var(--card)); }
 .asset { display: flex; min-width: 195px; align-items: center; gap: 10px; }
-.coin-icon { display: grid; min-width: 34px; height: 34px; padding: 0 4px; flex: none; place-items: center; border-radius: 11px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 800; }
+.coin-icon { display: grid; min-width: 34px; height: 34px; padding: 0 4px; flex: none; place-items: center; border-radius: 11px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 800; transition: transform .14s ease, filter .14s ease; }
+.coin-icon.flip-pass { background: var(--green-soft); color: var(--green); }
+.coin-icon.flip-fail { background: var(--red-soft); color: var(--red); }
+td.asset-flip-cell { padding: 0; }
+td.asset-flip-cell.flip-cell-pass { box-shadow: inset 3px 0 0 var(--green); }
+td.asset-flip-cell.flip-cell-fail { box-shadow: inset 3px 0 0 var(--red); }
+button.asset-flip-trigger {
+  display: block;
+  width: 100%;
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.asset-flip-trigger:hover:not(:disabled) {
+  border-color: transparent;
+}
+button.asset-flip-trigger:hover .coin-icon {
+  transform: scale(1.06);
+  filter: brightness(0.96);
+}
+button.asset-flip-trigger:hover .asset-name {
+  text-decoration: underline;
+}
+tbody tr:hover td.asset-flip-cell.flip-cell-fail {
+  background: color-mix(in srgb, var(--red-soft) 52%, var(--card));
+}
 .asset-name { font-weight: 720; }
 .asset-sub { color: var(--muted); font-size: 11px; }
 .asset-name a, .asset-sub a { color: inherit; text-decoration: none; }
@@ -400,7 +430,341 @@ tbody tr:hover td, tbody tr:hover th { background: color-mix(in srgb, var(--gree
 .money-share { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 footer { max-width: 90ch; padding: 22px 0 38px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 footer a { color: var(--green); }
+
+/* F-L-I-P Scorecard Popup Modal (Paul Martinelli card design) */
+dialog.flip-dialog {
+  width: min(560px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #e2e8f0;
+  overflow: auto;
+}
+dialog.flip-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.flip-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(6, 12, 18, 0.72);
+  backdrop-filter: blur(4px);
+}
+.flip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(51, 65, 85, 0.9);
+  background: #0d1624;
+  color: #e2e8f0;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.flip-card.flip-card-qualified {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.flip-card.flip-card-disqualified {
+  border-color: rgba(244, 63, 94, 0.5);
+}
+.flip-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.flip-card-identity {
+  min-width: 0;
+}
+.flip-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flip-card-ticker {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+.flip-class-pill,
+.flip-portfolio-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.flip-class-pill.is-crypto {
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+.flip-class-pill.is-stock {
+  border: 1px solid rgba(99, 102, 241, 0.38);
+  background: rgba(99, 102, 241, 0.16);
+  color: #a5b4fc;
+}
+.flip-class-pill.is-index {
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+}
+.flip-class-pill.is-fund {
+  border: 1px solid rgba(168, 85, 247, 0.38);
+  background: rgba(168, 85, 247, 0.15);
+  color: #d8b4fe;
+}
+.flip-portfolio-pill {
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+.flip-card-name {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.flip-card-sector {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+.flip-card-price-col {
+  flex: none;
+  text-align: right;
+}
+.flip-card-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.flip-card-price {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.flip-card-cap {
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  color: #94a3b8;
+}
+.flip-card-syncing {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #6ee7b7;
+}
+.flip-inline-form {
+  margin: 0;
+}
+button.flip-icon-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(71, 85, 105, 0.7);
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-size: 18px;
+  line-height: 1;
+}
+button.flip-icon-close:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #1e293b;
+  color: #ffffff;
+}
+.flip-lights-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(30, 41, 59, 0.95);
+  border-radius: 14px;
+  background: #080f1a;
+}
+.flip-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flip-light {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 850;
+}
+.flip-light.is-pass {
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+.flip-light.is-fail {
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+}
+.flip-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.flip-status-badge.is-qualified {
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+.flip-status-badge.is-disqualified {
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+}
+.flip-peer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid rgba(30, 41, 59, 0.9);
+  border-radius: 12px;
+  background: rgba(8, 15, 26, 0.72);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.flip-peer-bar strong {
+  color: #ffffff;
+}
+.flip-peer-rank {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+}
+.flip-peer-rank.is-leader {
+  color: #34d399;
+}
+.flip-peer-rank.is-trailing {
+  color: #fda4af;
+}
+.flip-peer-alert {
+  padding: 11px 14px;
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  border-radius: 12px;
+  background: rgba(136, 19, 55, 0.34);
+  color: #fecdd3;
+  font-size: 12.5px;
+}
+.flip-peer-alert-title {
+  font-weight: 800;
+  color: #fda4af;
+}
+.flip-peer-alert-copy {
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.flip-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+.flip-notes-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.flip-note-letter {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 800;
+}
+.flip-note-letter.is-pass {
+  color: #34d399;
+}
+.flip-note-letter.is-fail {
+  color: #fb7185;
+}
+.flip-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(30, 41, 59, 0.95);
+}
+.flip-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flip-link-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border: 1px solid rgba(71, 85, 105, 0.75);
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.flip-link-btn:hover {
+  border-color: #94a3b8;
+  color: #ffffff;
+}
+.flip-source-note {
+  font-size: 11px;
+  color: #64748b;
+}
+button.flip-close-btn {
+  padding: 8px 18px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  font-size: 13px;
+  font-weight: 750;
+}
+button.flip-close-btn:hover:not(:disabled) {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.28);
+  color: #ecfdf5;
+}
 :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+dialog.flip-dialog :focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
 @media (max-width: 720px) {
   .money-stage { padding: 12px 14px 20px; }
 }
@@ -411,4 +775,10 @@ footer a { color: var(--green); }
   .message { padding-inline: 17px; }
   .legend { padding-inline: 17px; }
   th, td { padding: 12px; }
+  td.asset-flip-cell { padding: 0; }
+  button.asset-flip-trigger { padding: 12px; }
+  .flip-card { padding: 16px; }
+  .flip-card-top { flex-direction: column; }
+  .flip-card-price-col { width: 100%; text-align: left; }
+  .flip-card-price-row { justify-content: space-between; }
 }
