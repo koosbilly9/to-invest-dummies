@@ -1,11 +1,11 @@
 # Invest like a dummy
 
-A static, single-page Angular market snapshot for BTC, ETH, XRP, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, and Intel.
+A static, single-page Angular market snapshot for BTC, ETH, XRP, SOL, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, and Coca-Cola.
 
 ## Data and indicators
 
-- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`).
-- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `INTC` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `intc.us` free daily CSV feed).
+- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, `SOL`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`, `SOLUSDT`).
+- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us` free daily CSV feed).
 - Coronation Top 20 history: Moneyweb / ProfileData five-year daily unit trust NAV feed (`CNTF`, converted from South African cents per unit to `ZAR`).
 - Global money vs. hard assets pie chart: `GET /api/money-market` on `cloudflare/worker.js` serves Global Fiat M2 (`$103.9T`), Gold (`$24.6T`), Silver (`$2.3T`), and live total cryptocurrency market cap from CoinGecko `/api/v3/global` (`$2.0T` fallback), cached for 1 hour via `caches.default` and rendered as a 3D stepped SVG pie chart.
 - Fear/greed: Alternative.me's crypto index, shown for crypto only.

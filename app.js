@@ -6,7 +6,7 @@
   var BINANCE = "https://data-api.binance.vision/api/v3/klines";
   var FNG = "https://api.alternative.me/fng/";
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
-  var CACHE_KEY = "invest-dummies-market-v9";
+  var CACHE_KEY = "invest-dummies-market-v10";
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
@@ -65,6 +65,7 @@
     { key: "BTC", name: "Bitcoin", type: "crypto", symbol: "BTCUSDT", currency: "USD", url: "https://bitcoin.org", slug: "bitcoin" },
     { key: "ETH", name: "Ethereum", type: "crypto", symbol: "ETHUSDT", currency: "USD", url: "https://ethereum.org", slug: "ethereum" },
     { key: "XRP", name: "XRP", type: "crypto", symbol: "XRPUSDT", currency: "USD", url: "https://xrpl.org", slug: "xrp" },
+    { key: "SOL", name: "Solana", type: "crypto", symbol: "SOLUSDT", currency: "USD", url: "https://solana.com", slug: "solana" },
     { key: "SP500", name: "S&P 500", type: "index", ticker: "sp500", yahooSymbol: "^GSPC", stooqSymbol: "^spx", currency: "USD", url: "https://www.spglobal.com/spdji/en/indices/equity/sp-500/", quoteUrl: "https://finance.yahoo.com/quote/%5EGSPC/" },
     { key: "NASDAQ100", name: "Nasdaq 100", type: "index", ticker: "nasdaq100", yahooSymbol: "^NDX", stooqSymbol: "^ndx", currency: "USD", url: "https://www.nasdaq.com/solutions/nasdaq-100", quoteUrl: "https://finance.yahoo.com/quote/%5ENDX/" },
     { key: "CORONATION", name: "Coronation Top 20", type: "fund", ticker: "coronation", moneywebCode: "CNTF", currency: "ZAR", url: "https://www.coronation.com/en-za/personal/funds/top-20/", quoteUrl: "https://www.moneyweb.co.za/tools-and-data/click-a-unit-trust/CNTF/" },
@@ -73,7 +74,7 @@
     { key: "MSFT", name: "Microsoft", type: "stock", ticker: "msft", yahooSymbol: "MSFT", stooqSymbol: "msft.us", currency: "USD", url: "https://www.microsoft.com", quoteUrl: "https://finance.yahoo.com/quote/MSFT/" },
     { key: "AMZN", name: "Amazon", type: "stock", ticker: "amzn", yahooSymbol: "AMZN", stooqSymbol: "amzn.us", currency: "USD", url: "https://www.amazon.com", quoteUrl: "https://finance.yahoo.com/quote/AMZN/" },
     { key: "NVDA", name: "Nvidia", type: "stock", ticker: "nvda", yahooSymbol: "NVDA", stooqSymbol: "nvda.us", currency: "USD", url: "https://www.nvidia.com", quoteUrl: "https://finance.yahoo.com/quote/NVDA/" },
-    { key: "INTC", name: "Intel", type: "stock", ticker: "intc", yahooSymbol: "INTC", stooqSymbol: "intc.us", currency: "USD", url: "https://www.intel.com", quoteUrl: "https://finance.yahoo.com/quote/INTC/" }
+    { key: "KO", name: "Coca-Cola", type: "stock", ticker: "ko", yahooSymbol: "KO", stooqSymbol: "ko.us", currency: "USD", url: "https://www.coca-colacompany.com", quoteUrl: "https://finance.yahoo.com/quote/KO/" }
   ];
 
   function number(value) {
@@ -1662,6 +1663,39 @@
         profitableOrClearPath: true
       }
     },
+    SOL: {
+      ticker: "SOL",
+      name: "Solana",
+      assetClass: "CRYPTO",
+      sectorTag: "High-Throughput Monolithic L1 Blockchain",
+      defaultPrice: 228.0,
+      currency: "USD",
+      flip: {
+        cashBillions: 0,
+        totalDebtBillions: 0,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 8.6,
+        annualEmissionRatePercent: 4.7,
+        emissionSustainable: false,
+        financialNotes: "Fails F: $8.6B TVL is strong, but annual staking inflation (~4.7%) exceeds the strict <=4.0% threshold.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 12.0,
+        leadershipNotes: "Anatoly Yakovenko & Raj Gokal lead high-velocity engineering execution.",
+        leadershipPass: true,
+        industryCategory: "L1 Blockchain Settlement & Smart Contracts",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "High-speed DEX & consumer crypto execution layer.",
+        candidateMarketCapBillions: 108,
+        competitors: [
+          { name: "Ethereum", ticker: "ETH", marketCapBillions: 348 },
+          { name: "Bitcoin", ticker: "BTC", marketCapBillions: 1870 },
+          { name: "Avalanche", ticker: "AVAX", marketCapBillions: 14 }
+        ],
+        dominantTier1MoatOverride: false,
+        moatDescription: "Fails P: Trails Ethereum ($348B) by 3.2x in smart-contract L1 market cap and TVL.",
+        profitableOrClearPath: true
+      }
+    },
     SP500: {
       ticker: "SP500",
       name: "S&P 500",
@@ -1926,37 +1960,37 @@
         profitableOrClearPath: true
       }
     },
-    INTC: {
-      ticker: "INTC",
-      name: "Intel Corporation",
+    KO: {
+      ticker: "KO",
+      name: "The Coca-Cola Company",
       assetClass: "STOCK",
-      sectorTag: "Legacy x86 Semiconductors & Foundry Turnaround",
-      defaultPrice: 23.8,
+      sectorTag: "Global Beverage Concentrate & Bottling Distribution",
+      defaultPrice: 68.5,
       currency: "USD",
       flip: {
-        cashBillions: 24.1,
-        totalDebtBillions: 50.2,
-        positiveFreeCashFlow: false,
+        cashBillions: 15.5,
+        totalDebtBillions: 44.0,
+        positiveFreeCashFlow: true,
         tvlOrTreasuryBillions: 0,
         annualEmissionRatePercent: 0,
-        emissionSustainable: false,
-        financialNotes: "Fails F: $50.2B total debt vs $24.1B cash with negative FCF from heavy foundry capex losses.",
-        founderLedOrAligned: false,
-        insiderOwnershipPercent: 0.15,
-        leadershipNotes: "Fails L: Non-founder turnaround regimes with minimal insider ownership (<0.2%) and decade of missed nodes.",
-        leadershipPass: false,
-        industryCategory: "Semiconductors & Foundry",
+        emissionSustainable: true,
+        financialNotes: "$15.5B cash & short-term investments with $10B+ annual free cash flow and 60+ consecutive years of dividend growth.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 9.3,
+        leadershipNotes: "CEO James Quincey & 9.3% Berkshire Hathaway anchor ownership uphold disciplined high-ROIC brand stewardship.",
+        leadershipPass: true,
+        industryCategory: "Consumer Staples & Global Beverage Distribution",
         tuesdayToWednesdayPass: true,
-        industryNotes: "Passes I: x86 CPUs still run legacy enterprise servers and PCs globally.",
-        candidateMarketCapBillions: 102,
+        industryNotes: "2.2B+ daily servings across 200+ countries power grocery, restaurant, and hospitality supply chains worldwide.",
+        candidateMarketCapBillions: 295,
         competitors: [
-          { name: "NVIDIA Corporation", ticker: "NVDA", marketCapBillions: 3380 },
-          { name: "Taiwan Semiconductor", ticker: "TSM", marketCapBillions: 985 },
-          { name: "Advanced Micro Devices", ticker: "AMD", marketCapBillions: 225 }
+          { name: "PepsiCo Inc.", ticker: "PEP", marketCapBillions: 210 },
+          { name: "Monster Beverage", ticker: "MNST", marketCapBillions: 55 },
+          { name: "Keurig Dr Pepper", ticker: "KDP", marketCapBillions: 45 }
         ],
-        dominantTier1MoatOverride: false,
-        moatDescription: "Fails P: NVIDIA is 33.1x larger and TSMC is 9.7x larger; Intel lost #1 process & AI compute leadership.",
-        profitableOrClearPath: false
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 global non-alcoholic beverage leader (~$295B cap) with 60%+ gross margins and unrivaled global bottling network.",
+        profitableOrClearPath: true
       }
     }
   };

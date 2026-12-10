@@ -38,10 +38,10 @@ const {
   writePortfolioCookie,
 } = require("../app.js");
 
-test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US tech stocks in ASSETS", () => {
+test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and US stocks in ASSETS", () => {
   assert.deepEqual(
     ASSETS.map((a) => a.key),
-    ["BTC", "ETH", "XRP", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "INTC"],
+    ["BTC", "ETH", "XRP", "SOL", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "KO"],
   );
   const xrp = ASSETS.find((a) => a.key === "XRP");
   assert.deepEqual(xrp, {
@@ -52,6 +52,28 @@ test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US tec
     currency: "USD",
     url: "https://xrpl.org",
     slug: "xrp",
+  });
+  const sol = ASSETS.find((a) => a.key === "SOL");
+  assert.deepEqual(sol, {
+    key: "SOL",
+    name: "Solana",
+    type: "crypto",
+    symbol: "SOLUSDT",
+    currency: "USD",
+    url: "https://solana.com",
+    slug: "solana",
+  });
+  const ko = ASSETS.find((a) => a.key === "KO");
+  assert.deepEqual(ko, {
+    key: "KO",
+    name: "Coca-Cola",
+    type: "stock",
+    ticker: "ko",
+    yahooSymbol: "KO",
+    stooqSymbol: "ko.us",
+    currency: "USD",
+    url: "https://www.coca-colacompany.com",
+    quoteUrl: "https://finance.yahoo.com/quote/KO/",
   });
   const googl = ASSETS.find((a) => a.key === "GOOGL");
   assert.deepEqual(googl, {
@@ -66,6 +88,7 @@ test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US tec
     quoteUrl: "https://finance.yahoo.com/quote/GOOGL/",
   });
   assert.equal(assetIconText("XRP"), "XRP");
+  assert.equal(assetIconText("SOL"), "SOL");
   assert.equal(assetIconText("NASDAQ100"), "N100");
   assert.equal(assetIconText("CORONATION"), "C20");
   assert.equal(assetIconText("SP500"), "S&P");
@@ -74,7 +97,7 @@ test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US tec
   assert.equal(assetIconText("MSFT"), "MSFT");
   assert.equal(assetIconText("AMZN"), "AMZN");
   assert.equal(assetIconText("NVDA"), "NVDA");
-  assert.equal(assetIconText("INTC"), "INTC");
+  assert.equal(assetIconText("KO"), "KO");
 });
 
 test("calculates five-year candle extremes and the completed 200-day cycle", () => {
@@ -531,10 +554,16 @@ test("evaluates F-L-I-P scorecards for all shortlist assets and maps green/red s
   assert.equal(xrpCard.evaluation.isCompetitor10xLarger, true);
   assert.equal(xrpCard.inPortfolio, false);
 
-  const intcCard = getFlipCardData("INTC", {});
-  assert.equal(intcCard.evaluation.allGreen, false);
-  assert.deepEqual(intcCard.evaluation.disqualifyingLetters, ["F", "L", "P"]);
-  assert.equal(intcCard.evaluation.isCompetitor10xLarger, true);
+  const solCard = getFlipCardData("SOL", {});
+  assert.equal(solCard.evaluation.allGreen, false);
+  assert.deepEqual(solCard.evaluation.disqualifyingLetters, ["F", "P"]);
+  assert.equal(solCard.evaluation.isCompetitor10xLarger, true);
+
+  const koCard = getFlipCardData("KO", {});
+  assert.equal(koCard.evaluation.allGreen, true);
+  assert.equal(koCard.evaluation.greenCount, 4);
+  assert.equal(koCard.evaluation.isNumberOneLeader, true);
+  assert.equal(FLIP_PROFILES.INTC, undefined);
 
   const nvdaEval = evaluateFlipScorecard("STOCK", FLIP_PROFILES.NVDA.flip);
   assert.equal(nvdaEval.allGreen, true);
