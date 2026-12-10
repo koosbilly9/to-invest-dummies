@@ -346,7 +346,7 @@ test("fetches USD/ZAR market opening exchange rate, caches it for the day, and r
   }
 });
 
-test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 3 crypto and detects changes on Worker price checks", () => {
+test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 4 crypto and detects changes on Worker price checks", () => {
   const storeMap = new Map();
   const fakeStorage = {
     getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
@@ -369,32 +369,36 @@ test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 3 crypto and det
     BTC: { indicators: { current: 60000, ma200: 70000, high: 120000, low: 16000, cycle: "Bear" } },
     ETH: { indicators: { current: 1800, ma200: 2100, high: 4800, low: 900, cycle: "Bear" } },
     XRP: { indicators: { current: 2.0, ma200: 1.7, high: 3.4, low: 0.3, cycle: "Bull" } },
+    SOL: { indicators: { current: 180, ma200: 165, high: 295, low: 18, cycle: "Bull" } },
     SP500: { indicators: { current: 5900, ma200: 5500, high: 6000, low: 3600, cycle: "Bull" } },
   };
 
-  // First price check sets baseline for top 3 crypto only (BTC, ETH, XRP)
+  // First price check sets baseline for top 4 crypto only (BTC, ETH, XRP, SOL)
   const check1 = evaluatePredictionsOnPriceCheck(initialMarketData, {
     nowMs: Date.UTC(2026, 10, 30, 8, 0),
     storage: fakeStorage,
   });
   assert.deepEqual(
     check1.rows.map((r) => r.key),
-    ["BTC", "ETH", "XRP"],
+    ["BTC", "ETH", "XRP", "SOL"],
   );
   assert.equal(check1.changedCount, 0);
   assert.equal(check1.rows[0].lastDiff.isInitial, true);
+  assert.ok(check1.assets.SOL.bull5y > check1.assets.SOL.bull1y);
+  assert.ok(check1.assets.SOL.bear1y < 180);
 
   // Second Worker price check with BTC moving up +20% and flipping to Bull cycle
   const updatedMarketData = {
     BTC: { indicators: { current: 72000, ma200: 70000, high: 120000, low: 16000, cycle: "Bull" } },
     ETH: { indicators: { current: 1800, ma200: 2100, high: 4800, low: 900, cycle: "Bear" } },
     XRP: { indicators: { current: 1.9, ma200: 1.7, high: 3.4, low: 0.3, cycle: "Bull" } },
+    SOL: { indicators: { current: 198, ma200: 165, high: 295, low: 18, cycle: "Bull" } },
   };
   const check2 = evaluatePredictionsOnPriceCheck(updatedMarketData, {
     nowMs: Date.UTC(2026, 10, 30, 9, 0),
     storage: fakeStorage,
   });
-  assert.equal(check2.changedCount, 2);
+  assert.equal(check2.changedCount, 3);
   assert.equal(check2.assets.BTC.lastDiff.changed, true);
   assert.equal(check2.assets.BTC.lastDiff.priceDeltaPct, 20);
   assert.equal(check2.assets.BTC.lastDiff.cycleChanged, true);
@@ -403,6 +407,8 @@ test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 3 crypto and det
   assert.equal(check2.assets.ETH.lastDiff.changed, false);
   assert.equal(check2.assets.XRP.lastDiff.changed, true);
   assert.equal(check2.assets.XRP.lastDiff.priceDeltaPct, -5);
+  assert.equal(check2.assets.SOL.lastDiff.changed, true);
+  assert.equal(check2.assets.SOL.lastDiff.priceDeltaPct, 10);
 });
 
 test("calculates loaded portfolio USD and ZAR values at each predicted horizon price", () => {

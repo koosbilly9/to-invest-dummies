@@ -98,6 +98,9 @@ test("GET /listings falls back to Binance spot ticker when CoinMarketCap returns
     assert.ok(body.predictions && body.predictions.assets && body.predictions.assets.BTC);
     assert.ok(body.predictions.assets.BTC.bull5y > body.predictions.assets.BTC.bull1y);
     assert.ok(body.predictions.assets.BTC.bear1y < 95000.12);
+    assert.ok(body.predictions.assets.SOL);
+    assert.ok(body.predictions.assets.SOL.bull5y > body.predictions.assets.SOL.bull1y);
+    assert.ok(body.predictions.assets.SOL.bear1y < 225.4);
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;

@@ -11,11 +11,12 @@
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
   var PREDICTIONS_CACHE_KEY = "invest-dummies-predictions-v1";
-  var TOP_CRYPTO_KEYS = ["BTC", "ETH", "XRP"];
+  var TOP_CRYPTO_KEYS = ["BTC", "ETH", "XRP", "SOL"];
   var CRYPTO_PREDICTION_PROFILES = {
     BTC: { drift: 0.24, vol: 0.52 },
     ETH: { drift: 0.22, vol: 0.62 },
-    XRP: { drift: 0.20, vol: 0.72 }
+    XRP: { drift: 0.20, vol: 0.72 },
+    SOL: { drift: 0.25, vol: 0.78 }
   };
   var memoryUsdZarCache = null;
   var memoryPredictionsCache = null;
@@ -729,7 +730,12 @@
   function fetchMarketSnapshot(forceRefresh) {
     var cached = !forceRefresh ? readCache() : null;
     if (cached) {
-      if (!cached.data.predictions) {
+      var missingPrediction = !cached.data.predictions ||
+        !cached.data.predictions.assets ||
+        TOP_CRYPTO_KEYS.some(function (k) {
+          return cached.data[k] && cached.data[k].indicators && !cached.data.predictions.assets[k];
+        });
+      if (missingPrediction) {
         cached.data.predictions = evaluatePredictionsOnPriceCheck(cached.data, {
           nowMs: cached.time,
           isCachedRead: true

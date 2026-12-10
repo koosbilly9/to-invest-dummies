@@ -698,7 +698,7 @@ export interface PredictionRowView {
           <div class="board-head">
             <div>
               <h2 id="predictions-heading">
-                Top 3 crypto bear &amp; bull price predictions
+                Top 4 crypto bear &amp; bull price predictions
               </h2>
               <div class="asset-sub">
                 1-year, 3-year, and 5-year quantile &amp; cycle-channel
