@@ -7,6 +7,7 @@ const {
   ASSETS,
   FLIP_PROFILES,
   PORTFOLIO_COOKIE_KEY,
+  STOCK_FNG,
   USD_ZAR_CACHE_KEY,
   assetIconText,
   build3dPieSvg,
@@ -22,8 +23,10 @@ const {
   fetchUsdZarOpeningRate,
   formatMarketCapBillions,
   getFlipCardData,
+  getStockFearGreed,
   parseMoneywebGraph,
   parsePortfolioCsv,
+  parseStockFearGreed,
   parseStooqCsv,
   parseYahooChart,
   percentClass,
@@ -32,8 +35,10 @@ const {
   ma200ValueClass,
   readPortfolioCookie,
   readUsdZarDailyCache,
+  resolveAssetFearGreed,
   sentiment,
   serializePortfolioCsv,
+  stockFearGreedLabel,
   summarizePortfolio,
   writePortfolioCookie,
 } = require("../app.js");
@@ -621,5 +626,60 @@ test("enriches F-L-I-P card quotes using existing Binance and Yahoo endpoints wi
     assert.match(fallbackQuote.sourceLabel, /Snapshot/);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("fetches and maps FearGreedChart stock Fear & Greed for stocks and stock indices", async () => {
+  assert.equal(STOCK_FNG, "https://feargreedchart.com/api/?action=all");
+  assert.equal(stockFearGreedLabel(0), "Extreme Fear");
+  assert.equal(stockFearGreedLabel(20), "Extreme Fear");
+  assert.equal(stockFearGreedLabel(21), "Fear");
+  assert.equal(stockFearGreedLabel(40), "Fear");
+  assert.equal(stockFearGreedLabel(41), "Neutral");
+  assert.equal(stockFearGreedLabel(60), "Neutral");
+  assert.equal(stockFearGreedLabel(61), "Greed");
+  assert.equal(stockFearGreedLabel(80), "Greed");
+  assert.equal(stockFearGreedLabel(81), "Extreme Greed");
+  assert.equal(stockFearGreedLabel(100), "Extreme Greed");
+
+  assert.deepEqual(
+    parseStockFearGreed({ score: { score: 34, components: [] }, ts: 1735689600000 }),
+    { value: 34, label: "Fear" },
+  );
+  assert.throws(() => parseStockFearGreed({}), /Invalid stock fear\/greed response/);
+  assert.throws(() => parseStockFearGreed({ score: { score: 105 } }), /Invalid stock fear\/greed response/);
+  assert.throws(() => parseStockFearGreed({ score: { score: -1 } }), /Invalid stock fear\/greed response/);
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      assert.equal(String(url), "https://feargreedchart.com/api/?action=all");
+      return new Response(
+        JSON.stringify({
+          score: { score: 72, components: [{ name: "Momentum", val: 74, wt: 25 }] },
+          ts: 1735689600000,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+    const stockFng = await getStockFearGreed();
+    assert.deepEqual(stockFng, { value: 72, label: "Greed" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const snapshotData = {
+    fearGreed: { value: 28, label: "Fear" },
+    stockFearGreed: { value: 72, label: "Greed" },
+  };
+  for (const asset of ASSETS) {
+    const resolved = resolveAssetFearGreed(asset, snapshotData);
+    if (asset.type === "crypto") {
+      assert.deepEqual(resolved, { value: 28, label: "Fear" });
+    } else if (asset.type === "stock" || asset.type === "index") {
+      assert.deepEqual(resolved, { value: 72, label: "Greed" });
+    } else {
+      assert.equal(resolved, null);
+    }
   }
 });

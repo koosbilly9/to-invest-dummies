@@ -5,8 +5,9 @@
   var WORKER = "https://to-invest-dummies.koosbilly9.workers.dev";
   var BINANCE = "https://data-api.binance.vision/api/v3/klines";
   var FNG = "https://api.alternative.me/fng/";
+  var STOCK_FNG = "https://feargreedchart.com/api/?action=all";
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
-  var CACHE_KEY = "invest-dummies-market-v10";
+  var CACHE_KEY = "invest-dummies-market-v11";
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
@@ -389,6 +390,49 @@
       if (!Number.isInteger(value) || value < 0 || value > 100) throw new Error("Invalid fear/greed response");
       return { value: value, label: item.value_classification || "Crypto sentiment" };
     });
+  }
+
+  function stockFearGreedLabel(score) {
+    var val = number(score);
+    if (!Number.isFinite(val)) return "";
+    if (val <= 20) return "Extreme Fear";
+    if (val <= 40) return "Fear";
+    if (val <= 60) return "Neutral";
+    if (val <= 80) return "Greed";
+    return "Extreme Greed";
+  }
+
+  function parseStockFearGreed(response) {
+    var scoreContainer = response && typeof response === "object" ? response.score : null;
+    var rawValue = scoreContainer && typeof scoreContainer === "object"
+      ? number(scoreContainer.score)
+      : number(scoreContainer);
+    if (!Number.isFinite(rawValue) || rawValue < 0 || rawValue > 100) {
+      throw new Error("Invalid stock fear/greed response");
+    }
+    var value = Math.round(rawValue);
+    var rawLabel = scoreContainer && typeof scoreContainer === "object"
+      ? (scoreContainer.label || scoreContainer.zone)
+      : (response && (response.label || response.zone));
+    var label = typeof rawLabel === "string" && rawLabel.trim()
+      ? rawLabel.trim()
+      : stockFearGreedLabel(value);
+    return { value: value, label: label };
+  }
+
+  function getStockFearGreed() {
+    return requestJson(STOCK_FNG).then(parseStockFearGreed);
+  }
+
+  function resolveAssetFearGreed(asset, marketData) {
+    if (!asset || !marketData) return null;
+    if (asset.type === "crypto") {
+      return marketData.fearGreed || null;
+    }
+    if (asset.type === "stock" || asset.type === "index") {
+      return marketData.stockFearGreed || null;
+    }
+    return null;
   }
 
   function buildMoneyMarketPayload(cryptoTrillions, timestamp) {
@@ -844,7 +888,12 @@
       getFearGreed().then(function (value) {
         data.fearGreed = value;
       }).catch(function (error) {
-        errors.push("Fear/greed: " + error.message);
+        errors.push("Crypto fear/greed: " + error.message);
+      }),
+      getStockFearGreed().then(function (value) {
+        data.stockFearGreed = value;
+      }).catch(function (error) {
+        errors.push("Stock fear/greed: " + error.message);
       }),
       getMoneyMarket().then(function (value) {
         data.moneyMarket = value;
@@ -892,8 +941,9 @@
         result.indicators && result.indicators.current,
         result.indicators && result.indicators.high
       );
-      var fear = asset.type === "crypto" && data.fearGreed
-        ? '<span class="value">' + data.fearGreed.value + '</span><div class="asset-sub">' + escapeHtml(data.fearGreed.label) + "</div>"
+      var assetFearGreed = resolveAssetFearGreed(asset, data);
+      var fear = assetFearGreed
+        ? '<span class="value">' + assetFearGreed.value + '</span><div class="asset-sub">' + escapeHtml(assetFearGreed.label) + "</div>"
         : "—";
       var indicators = result.indicators || {};
       var status = result.error
@@ -2355,6 +2405,7 @@
     MONEY_MARKET_BASELINES: MONEY_MARKET_BASELINES,
     PORTFOLIO_COOKIE_KEY: PORTFOLIO_COOKIE_KEY,
     PREDICTIONS_CACHE_KEY: PREDICTIONS_CACHE_KEY,
+    STOCK_FNG: STOCK_FNG,
     TOP_CRYPTO_KEYS: TOP_CRYPTO_KEYS,
     USD_ZAR_CACHE_KEY: USD_ZAR_CACHE_KEY,
     assetIconText: assetIconText,
@@ -2376,11 +2427,14 @@
     fetchUsdZarOpeningRate: fetchUsdZarOpeningRate,
     formatMarketCapBillions: formatMarketCapBillions,
     formatPrice: formatPrice,
+    getFearGreed: getFearGreed,
     getFlipCardData: getFlipCardData,
+    getStockFearGreed: getStockFearGreed,
     ma200ValueClass: ma200ValueClass,
     normalizePortfolioEntry: normalizePortfolioEntry,
     parseMoneywebGraph: parseMoneywebGraph,
     parsePortfolioCsv: parsePortfolioCsv,
+    parseStockFearGreed: parseStockFearGreed,
     parseStooqCsv: parseStooqCsv,
     parseUsdZarYahooOpen: parseUsdZarYahooOpen,
     parseYahooChart: parseYahooChart,
@@ -2389,11 +2443,13 @@
     readPortfolioCookie: readPortfolioCookie,
     readPredictionsSnapshot: readPredictionsSnapshot,
     readUsdZarDailyCache: readUsdZarDailyCache,
+    resolveAssetFearGreed: resolveAssetFearGreed,
     resolveCoinName: resolveCoinName,
     savePredictionsSnapshot: savePredictionsSnapshot,
     saveUsdZarDailyCache: saveUsdZarDailyCache,
     sentiment: sentiment,
     serializePortfolioCsv: serializePortfolioCsv,
+    stockFearGreedLabel: stockFearGreedLabel,
     summarizePortfolio: summarizePortfolio,
     writePortfolioCookie: writePortfolioCookie
   };

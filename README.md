@@ -23,7 +23,7 @@ Bun is the JavaScript runtime and package manager used for this project. It runs
 - Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO`, `NOK`, `MSTR`, `STRC`, `SHAZ` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us`, `nok.us`, `mstr.us`, `strc.us`, `shaz.us` free daily CSV feed).
 - Coronation Top 20 history: Moneyweb / ProfileData five-year daily unit trust NAV feed (`CNTF`, converted from South African cents per unit to `ZAR`).
 - Global money vs. hard assets pie chart: `GET /api/money-market` on `cloudflare/worker.js` serves Global Fiat M2 (`$103.9T`), Gold (`$24.6T`), Silver (`$2.3T`), and live total cryptocurrency market cap from CoinGecko `/api/v3/global` (`$2.0T` fallback), cached for 1 hour via `caches.default` and rendered as a 3D stepped SVG pie chart.
-- Fear/greed: Alternative.me's crypto index, shown for crypto only.
+- Fear/greed: Alternative.me's crypto index for crypto, and [FearGreedChart.com](https://feargreedchart.com/api-docs) (`GET /api/?action=all`) for stocks and stock indices (`S&P 500`, `Nasdaq 100`, and all `stock` rows).
 - Oversold/overbought: RSI(14), under 30/over 70. Bull/bear: latest completed close above/below its 200-day simple moving average.
 - Five-year high/low: highest daily candle high and lowest daily candle low over the available five-year history.
 - MA200: the latest completed close's 200-day simple moving average. % below: the percentage current price is below the available five-year high.

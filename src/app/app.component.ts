@@ -891,9 +891,11 @@ export interface PredictionRowView {
         history is sourced from Moneyweb / ProfileData. Global money market cap
         compares baseline Global Fiat M2 ($103.9T), Gold ($24.6T), and Silver
         ($2.3T) with live total cryptocurrency market cap from CoinGecko ($2.0T
-        fallback). Fear/greed is Alternative.me’s crypto index and appears only
-        for crypto. Five-year highs/lows use available daily history; MA 200 Dy
-        is the 200-day simple moving average; % below compares current price
+        fallback). Fear/greed uses Alternative.me’s crypto index for crypto and
+        <a href="https://feargreedchart.com" target="_blank" rel="noopener"
+          >FearGreedChart.com</a
+        >’s stock market index for stocks and stock indices. Five-year
+        highs/lows use available daily history; MA 200 Dy is the 200-day simple moving average; % below compares current price
         with the five-year high. Feeds can be delayed or incomplete. This page
         is for education, not financial advice.
       </footer>
@@ -1226,9 +1228,16 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   readonly assetRows = computed<AssetRowView[]>(() => {
     const data = this.marketData();
-    const fearGreed = data['fearGreed'];
     return this.assets.map((asset) => {
       const result: AssetRecord = data[asset.key] || {};
+      const assetFearGreed =
+        typeof this.core.resolveAssetFearGreed === 'function'
+          ? this.core.resolveAssetFearGreed(asset, data)
+          : asset.type === 'crypto'
+            ? data['fearGreed'] || null
+            : asset.type === 'stock' || asset.type === 'index'
+              ? data['stockFearGreed'] || null
+              : null;
       const indicators: AssetIndicators = result.indicators || {};
       const cycle = indicators.cycle || null;
       const cycleClass =
@@ -1279,11 +1288,9 @@ export class AppComponent implements OnInit, AfterViewInit {
         ]
           .filter(Boolean)
           .join(' '),
-        showFearGreed: asset.type === 'crypto' && !!fearGreed,
-        fearGreedValue:
-          asset.type === 'crypto' && fearGreed ? fearGreed.value : null,
-        fearGreedLabel:
-          asset.type === 'crypto' && fearGreed ? fearGreed.label : '',
+        showFearGreed: !!assetFearGreed,
+        fearGreedValue: assetFearGreed ? assetFearGreed.value : null,
+        fearGreedLabel: assetFearGreed ? assetFearGreed.label : '',
         cycleText: cycle || '—',
         cycleClass,
       };
