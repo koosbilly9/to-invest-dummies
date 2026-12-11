@@ -94,6 +94,23 @@ export interface FlipCompetitorPeer {
   marketCapBillions: number;
 }
 
+export interface FlipPillarCheckView {
+  label: string;
+  detail: string;
+  pass: boolean;
+}
+
+export interface FlipPillarView {
+  letter: 'F' | 'L' | 'I' | 'P';
+  title: string;
+  meaning: string;
+  formula: string;
+  pass: boolean;
+  reason: string;
+  note: string;
+  checks: FlipPillarCheckView[];
+}
+
 export interface FlipEvaluationView {
   fPass: boolean;
   lPass: boolean;
@@ -110,6 +127,7 @@ export interface FlipEvaluationView {
   lReason: string;
   iReason: string;
   pReason: string;
+  pillars: FlipPillarView[];
 }
 
 export interface FlipCardView {
@@ -648,7 +666,7 @@ export interface PredictionRowView {
                         </button>
                       </td>
                       <td class="value">{{ row.lowText }}</td>
-                      <td class="value" [class]="row.currentClass">
+                      <td class="value current-price" [class]="row.currentClass">
                         {{ row.currentText }}
                       </td>
                       <td class="value" [class]="row.percentBelowClass">
@@ -960,34 +978,92 @@ export interface PredictionRowView {
 
             <div class="flip-lights-bar">
               <div class="flip-lights" aria-label="F-L-I-P pillar scores">
-                <span
-                  class="flip-light"
-                  [class.is-pass]="card.evaluation.fPass"
-                  [class.is-fail]="!card.evaluation.fPass"
-                  [title]="card.evaluation.fReason"
-                  >F</span
-                >
-                <span
-                  class="flip-light"
-                  [class.is-pass]="card.evaluation.lPass"
-                  [class.is-fail]="!card.evaluation.lPass"
-                  [title]="card.evaluation.lReason"
-                  >L</span
-                >
-                <span
-                  class="flip-light"
-                  [class.is-pass]="card.evaluation.iPass"
-                  [class.is-fail]="!card.evaluation.iPass"
-                  [title]="card.evaluation.iReason"
-                  >I</span
-                >
-                <span
-                  class="flip-light"
-                  [class.is-pass]="card.evaluation.pPass"
-                  [class.is-fail]="!card.evaluation.pPass"
-                  [title]="card.evaluation.pReason"
-                  >P</span
-                >
+                @for (pillar of card.evaluation.pillars; track pillar.letter) {
+                  @let lightPopId =
+                    'flip-light-calc-' + pillar.letter.toLowerCase();
+                  <button
+                    #lightTrigger
+                    type="button"
+                    class="flip-light"
+                    [class.is-pass]="pillar.pass"
+                    [class.is-fail]="!pillar.pass"
+                    [style.anchor-name]="'--' + lightPopId"
+                    [attr.interestfor]="lightPopId"
+                    [attr.popovertarget]="lightPopId"
+                    popovertargetaction="show"
+                    [attr.aria-label]="pillar.title"
+                    [attr.aria-expanded]="openFlipPopoverId() === lightPopId"
+                    (mouseenter)="showFlipCalcPopover(lightPopId, lightTrigger)"
+                    (mouseleave)="scheduleHideFlipCalcPopover(lightPopId)"
+                    (focus)="showFlipCalcPopover(lightPopId, lightTrigger)"
+                    (blur)="scheduleHideFlipCalcPopover(lightPopId)"
+                    (keydown.escape)="onFlipTriggerEscape($event, lightPopId)"
+                  >
+                    {{ pillar.letter }}
+                  </button>
+                  <div
+                    [id]="lightPopId"
+                    popover="hint"
+                    role="tooltip"
+                    class="flip-calc-popover"
+                    [class.is-pass]="pillar.pass"
+                    [class.is-fail]="!pillar.pass"
+                    [class.is-visible]="fallbackFlipPopoverId() === lightPopId"
+                    [style.position-anchor]="'--' + lightPopId"
+                    (beforetoggle)="onFlipPopoverBeforeToggle($event)"
+                    (toggle)="onFlipPopoverToggle($event, lightPopId, lightTrigger)"
+                    (mouseenter)="cancelHideFlipCalcPopover()"
+                    (mouseleave)="scheduleHideFlipCalcPopover(lightPopId)"
+                  >
+                    <div class="flip-calc-header">
+                      <div class="flip-calc-title-row">
+                        <span class="flip-calc-title">{{ pillar.title }}</span>
+                        <span
+                          class="flip-calc-verdict-pill"
+                          [class.is-pass]="pillar.pass"
+                          [class.is-fail]="!pillar.pass"
+                        >
+                          {{ pillar.pass ? 'GREEN · PASS' : 'RED · FAIL' }}
+                        </span>
+                      </div>
+                      <p class="flip-calc-meaning">{{ pillar.meaning }}</p>
+                    </div>
+                    <div class="flip-calc-body">
+                      <div class="flip-calc-rule">
+                        <span class="flip-calc-rule-label">Rule for Green</span>
+                        <code class="flip-calc-formula">{{ pillar.formula }}</code>
+                      </div>
+                      <ul class="flip-calc-checks">
+                        @for (chk of pillar.checks; track chk.label) {
+                          <li
+                            class="flip-calc-check"
+                            [class.is-pass]="chk.pass"
+                            [class.is-fail]="!chk.pass"
+                          >
+                            <span class="flip-calc-icon" aria-hidden="true">{{
+                              chk.pass ? '✓' : '✕'
+                            }}</span>
+                            <div class="flip-calc-check-copy">
+                              <span class="flip-calc-check-label">{{
+                                chk.label
+                              }}</span>
+                              <span class="flip-calc-check-detail">{{
+                                chk.detail
+                              }}</span>
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                      <div
+                        class="flip-calc-summary"
+                        [class.is-pass]="pillar.pass"
+                        [class.is-fail]="!pillar.pass"
+                      >
+                        {{ pillar.reason }}
+                      </div>
+                    </div>
+                  </div>
+                }
               </div>
 
               @if (card.evaluation.allGreen) {
@@ -1049,42 +1125,99 @@ export interface PredictionRowView {
             }
 
             <ul class="flip-notes-list">
-              <li>
-                <span
-                  class="flip-note-letter"
-                  [class.is-pass]="card.evaluation.fPass"
-                  [class.is-fail]="!card.evaluation.fPass"
-                  >F:</span
-                >
-                <span>{{ card.flip.financialNotes }}</span>
-              </li>
-              <li>
-                <span
-                  class="flip-note-letter"
-                  [class.is-pass]="card.evaluation.lPass"
-                  [class.is-fail]="!card.evaluation.lPass"
-                  >L:</span
-                >
-                <span>{{ card.flip.leadershipNotes }}</span>
-              </li>
-              <li>
-                <span
-                  class="flip-note-letter"
-                  [class.is-pass]="card.evaluation.iPass"
-                  [class.is-fail]="!card.evaluation.iPass"
-                  >I:</span
-                >
-                <span>{{ card.flip.industryCategory }} — {{ card.flip.industryNotes }}</span>
-              </li>
-              <li>
-                <span
-                  class="flip-note-letter"
-                  [class.is-pass]="card.evaluation.pPass"
-                  [class.is-fail]="!card.evaluation.pPass"
-                  >P:</span
-                >
-                <span>{{ card.flip.moatDescription }}</span>
-              </li>
+              @for (pillar of card.evaluation.pillars; track pillar.letter) {
+                @let notePopId =
+                  'flip-note-calc-' + pillar.letter.toLowerCase();
+                <li class="flip-note-item">
+                  <button
+                    #noteTrigger
+                    type="button"
+                    class="flip-note-trigger"
+                    [class.is-pass]="pillar.pass"
+                    [class.is-fail]="!pillar.pass"
+                    [style.anchor-name]="'--' + notePopId"
+                    [attr.interestfor]="notePopId"
+                    [attr.popovertarget]="notePopId"
+                    popovertargetaction="show"
+                    [attr.aria-expanded]="openFlipPopoverId() === notePopId"
+                    (mouseenter)="showFlipCalcPopover(notePopId, noteTrigger)"
+                    (mouseleave)="scheduleHideFlipCalcPopover(notePopId)"
+                    (focus)="showFlipCalcPopover(notePopId, noteTrigger)"
+                    (blur)="scheduleHideFlipCalcPopover(notePopId)"
+                    (keydown.escape)="onFlipTriggerEscape($event, notePopId)"
+                  >
+                    <span
+                      class="flip-note-letter"
+                      [class.is-pass]="pillar.pass"
+                      [class.is-fail]="!pillar.pass"
+                      >{{ pillar.letter }}:</span
+                    >
+                    <span class="flip-note-text">{{ pillar.note }}</span>
+                  </button>
+                  <div
+                    [id]="notePopId"
+                    popover="hint"
+                    role="tooltip"
+                    class="flip-calc-popover"
+                    [class.is-pass]="pillar.pass"
+                    [class.is-fail]="!pillar.pass"
+                    [class.is-visible]="fallbackFlipPopoverId() === notePopId"
+                    [style.position-anchor]="'--' + notePopId"
+                    (beforetoggle)="onFlipPopoverBeforeToggle($event)"
+                    (toggle)="onFlipPopoverToggle($event, notePopId, noteTrigger)"
+                    (mouseenter)="cancelHideFlipCalcPopover()"
+                    (mouseleave)="scheduleHideFlipCalcPopover(notePopId)"
+                  >
+                    <div class="flip-calc-header">
+                      <div class="flip-calc-title-row">
+                        <span class="flip-calc-title">{{ pillar.title }}</span>
+                        <span
+                          class="flip-calc-verdict-pill"
+                          [class.is-pass]="pillar.pass"
+                          [class.is-fail]="!pillar.pass"
+                        >
+                          {{ pillar.pass ? 'GREEN · PASS' : 'RED · FAIL' }}
+                        </span>
+                      </div>
+                      <p class="flip-calc-meaning">{{ pillar.meaning }}</p>
+                    </div>
+                    <div class="flip-calc-body">
+                      <div class="flip-calc-rule">
+                        <span class="flip-calc-rule-label">Rule for Green</span>
+                        <code class="flip-calc-formula">{{ pillar.formula }}</code>
+                      </div>
+                      <ul class="flip-calc-checks">
+                        @for (chk of pillar.checks; track chk.label) {
+                          <li
+                            class="flip-calc-check"
+                            [class.is-pass]="chk.pass"
+                            [class.is-fail]="!chk.pass"
+                          >
+                            <span class="flip-calc-icon" aria-hidden="true">{{
+                              chk.pass ? '✓' : '✕'
+                            }}</span>
+                            <div class="flip-calc-check-copy">
+                              <span class="flip-calc-check-label">{{
+                                chk.label
+                              }}</span>
+                              <span class="flip-calc-check-detail">{{
+                                chk.detail
+                              }}</span>
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                      <div
+                        class="flip-calc-summary"
+                        [class.is-pass]="pillar.pass"
+                        [class.is-fail]="!pillar.pass"
+                      >
+                        {{ pillar.reason }}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              }
             </ul>
 
             <div class="flip-card-footer">
@@ -1149,6 +1282,18 @@ export class AppComponent implements OnInit, AfterViewInit {
     Record<string, { price: number; sourceLabel: string }>
   >({});
   readonly flipQuoteLoading = signal<boolean>(false);
+  readonly openFlipPopoverId = signal<string | null>(null);
+  readonly fallbackFlipPopoverId = signal<string | null>(null);
+  private flipPopoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly hasNativeInterestInvokers =
+    typeof HTMLButtonElement !== 'undefined' &&
+    'interestForElement' in HTMLButtonElement.prototype;
+  private readonly supportsHintPopover = (() => {
+    if (typeof document === 'undefined') return false;
+    const probe = document.createElement('div');
+    probe.setAttribute('popover', 'hint');
+    return (probe as any).popover === 'hint';
+  })();
 
   // Portfolio state
   readonly savedPortfolio = signal<PortfolioEntry[]>([]);
@@ -1272,6 +1417,7 @@ export class AppComponent implements OnInit, AfterViewInit {
         currentText: this.core.formatPrice(indicators.current, asset.currency),
         currentClass: [
           'value',
+          'current-price',
           this.core.currentPriceClass(indicators.current, indicators.ma200),
         ]
           .filter(Boolean)
@@ -1570,6 +1716,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   }
 
   onFlipDialogClose(): void {
+    this.hideAllFlipCalcPopovers();
     const dialog = this.flipDialogRef?.nativeElement;
     if (dialog) {
       dialog.returnValue = '';
@@ -1577,6 +1724,167 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.flipLookupSeq++;
     this.flipQuoteLoading.set(false);
     this.selectedFlipKey.set(null);
+  }
+
+  onFlipPopoverBeforeToggle(event: Event): void {
+    const toggleEvt = event as any;
+    const target = event.target as HTMLElement | null;
+    if (
+      !this.supportsHintPopover &&
+      target &&
+      toggleEvt?.newState === 'open' &&
+      target.getAttribute('popover') === 'hint'
+    ) {
+      (target as any).popover = 'auto';
+    }
+  }
+
+  onFlipPopoverToggle(
+    event: Event,
+    popoverId: string,
+    triggerEl: HTMLElement
+  ): void {
+    const toggleEvt = event as any;
+    const target = event.target as HTMLElement | null;
+    if (toggleEvt?.newState === 'open') {
+      this.openFlipPopoverId.set(popoverId);
+      if (target && triggerEl) {
+        this.positionFlipPopoverFallback(target, triggerEl);
+      }
+    } else if (this.openFlipPopoverId() === popoverId) {
+      this.openFlipPopoverId.set(null);
+    }
+  }
+
+  showFlipCalcPopover(popoverId: string, triggerEl: HTMLElement): void {
+    this.cancelHideFlipCalcPopover();
+    if (this.hasNativeInterestInvokers) return;
+    if (typeof document === 'undefined') return;
+
+    const currentOpenId = this.openFlipPopoverId();
+    if (currentOpenId && currentOpenId !== popoverId) {
+      this.hideFlipCalcPopoverById(currentOpenId);
+    }
+
+    const popEl = document.getElementById(popoverId);
+    if (!popEl) return;
+
+    if (typeof (popEl as any).showPopover === 'function') {
+      try {
+        if (!popEl.matches(':popover-open')) {
+          (popEl as any).showPopover({ source: triggerEl });
+        }
+        this.openFlipPopoverId.set(popoverId);
+        this.positionFlipPopoverFallback(popEl, triggerEl);
+        return;
+      } catch {
+        try {
+          if (!popEl.matches(':popover-open')) {
+            (popEl as any).showPopover();
+          }
+          this.openFlipPopoverId.set(popoverId);
+          this.positionFlipPopoverFallback(popEl, triggerEl);
+          return;
+        } catch {
+          // Fall back to class-based visibility if Popover API throws
+        }
+      }
+    }
+
+    this.fallbackFlipPopoverId.set(popoverId);
+    this.openFlipPopoverId.set(popoverId);
+    this.positionFlipPopoverFallback(popEl, triggerEl);
+  }
+
+  cancelHideFlipCalcPopover(): void {
+    if (this.flipPopoverHideTimer !== null) {
+      clearTimeout(this.flipPopoverHideTimer);
+      this.flipPopoverHideTimer = null;
+    }
+  }
+
+  scheduleHideFlipCalcPopover(popoverId: string): void {
+    if (this.hasNativeInterestInvokers) return;
+    this.cancelHideFlipCalcPopover();
+    this.flipPopoverHideTimer = setTimeout(() => {
+      this.flipPopoverHideTimer = null;
+      this.hideFlipCalcPopoverById(popoverId);
+    }, 130);
+  }
+
+  onFlipTriggerEscape(event: Event, popoverId: string): void {
+    if (
+      this.openFlipPopoverId() === popoverId ||
+      this.fallbackFlipPopoverId() === popoverId
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.hideFlipCalcPopoverById(popoverId);
+    }
+  }
+
+  private hideFlipCalcPopoverById(popoverId: string): void {
+    if (typeof document !== 'undefined') {
+      const popEl = document.getElementById(popoverId);
+      if (popEl && typeof (popEl as any).hidePopover === 'function') {
+        try {
+          if (popEl.matches(':popover-open')) {
+            (popEl as any).hidePopover();
+          }
+        } catch {
+          // Ignore if already closed
+        }
+      }
+    }
+    if (this.fallbackFlipPopoverId() === popoverId) {
+      this.fallbackFlipPopoverId.set(null);
+    }
+    if (this.openFlipPopoverId() === popoverId) {
+      this.openFlipPopoverId.set(null);
+    }
+  }
+
+  private hideAllFlipCalcPopovers(): void {
+    this.cancelHideFlipCalcPopover();
+    const openId = this.openFlipPopoverId();
+    if (openId) {
+      this.hideFlipCalcPopoverById(openId);
+    }
+    this.fallbackFlipPopoverId.set(null);
+    this.openFlipPopoverId.set(null);
+  }
+
+  private positionFlipPopoverFallback(
+    popEl: HTMLElement,
+    triggerEl: HTMLElement
+  ): void {
+    if (
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('position-area', 'block-start')
+    ) {
+      return;
+    }
+    if (typeof window === 'undefined') return;
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const popWidth = popEl.offsetWidth || 360;
+    const popHeight = popEl.offsetHeight || 220;
+    const margin = 12;
+    const gap = 8;
+
+    let top = triggerRect.top - popHeight - gap;
+    if (top < margin) {
+      top = Math.min(
+        triggerRect.bottom + gap,
+        Math.max(margin, window.innerHeight - popHeight - margin)
+      );
+    }
+    const left = Math.max(
+      margin,
+      Math.min(triggerRect.left, window.innerWidth - popWidth - margin)
+    );
+    popEl.style.setProperty('--flip-pop-top', `${Math.round(top)}px`);
+    popEl.style.setProperty('--flip-pop-left', `${Math.round(left)}px`);
   }
 
   formatMarketCap(billions: number): string {

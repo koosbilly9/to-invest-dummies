@@ -964,7 +964,7 @@
       return "<tr>" +
         '<td><div class="asset"><span class="coin-icon ' + flipBadgeClass + '">' + escapeHtml(assetIconText(asset.key)) + '</span><div><div class="asset-name">' + nameHtml + '</div><div class="asset-sub">' + tickerHtml + status + "</div></div></div></td>" +
         '<td class="value">' + formatPrice(result.indicators && result.indicators.low, asset.currency) + "</td>" +
-        '<td class="value ' + currentPriceClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.current, asset.currency) + "</td>" +
+        '<td class="value current-price ' + currentPriceClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.current, asset.currency) + "</td>" +
         '<td class="value ' + percentClass(percentBelow) + '">' + displayPercent(percentBelow) + "</td>" +
         '<td class="value">' + formatPrice(result.indicators && result.indicators.high, asset.currency) + "</td>" +
         '<td class="value ' + ma200ValueClass(indicators.current, indicators.ma200) + '">' + formatPrice(indicators.ma200, asset.currency) + "</td>" +
@@ -2174,32 +2174,163 @@
   function evaluateFlipScorecard(assetClass, flip) {
     var fPass = false;
     var fReason = "";
+    var fPillar = null;
     if (assetClass === "CRYPTO") {
+      var tvl = Number(flip.tvlOrTreasuryBillions) || 0;
+      var emission = Number(flip.annualEmissionRatePercent) || 0;
+      var tvlOk = tvl >= 5;
+      var emissionOk = emission <= 4.0;
+      var sustainableOk = !!flip.emissionSustainable;
       fPass = typeof flip.financialPassOverride === "boolean"
         ? flip.financialPassOverride
-        : !!(flip.emissionSustainable && flip.tvlOrTreasuryBillions >= 5 && flip.annualEmissionRatePercent <= 4.0);
+        : !!(sustainableOk && tvlOk && emissionOk);
       fReason = fPass
-        ? "Sustainable network economics ($" + Number(flip.tvlOrTreasuryBillions).toFixed(1) + "B TVL/Reserve, " + Number(flip.annualEmissionRatePercent).toFixed(2) + "% emission)"
-        : "Unsustainable tokenomics ($" + Number(flip.tvlOrTreasuryBillions).toFixed(1) + "B TVL, " + Number(flip.annualEmissionRatePercent).toFixed(2) + "% dilution)";
+        ? "Sustainable network economics ($" + tvl.toFixed(1) + "B TVL/Reserve, " + emission.toFixed(2) + "% emission)"
+        : "Unsustainable tokenomics ($" + tvl.toFixed(1) + "B TVL, " + emission.toFixed(2) + "% dilution)";
+      var cryptoFChecks = [
+        {
+          label: "TVL / Reserve (>= $5.0B)",
+          detail: "$" + tvl.toFixed(1) + "B vs. $5.0B min",
+          pass: tvlOk
+        },
+        {
+          label: "Annual Dilution (<= 4.00%)",
+          detail: emission.toFixed(2) + "%/yr vs. 4.00% cap",
+          pass: emissionOk
+        },
+        {
+          label: "Tokenomic Sustainability",
+          detail: sustainableOk ? "Sustainable issuance" : "High unlock / dilution",
+          pass: sustainableOk
+        }
+      ];
+      if (typeof flip.financialPassOverride === "boolean") {
+        cryptoFChecks.push({
+          label: "Scorecard Override",
+          detail: flip.financialPassOverride ? "Explicit Pass" : "Explicit Fail",
+          pass: flip.financialPassOverride
+        });
+      }
+      fPillar = {
+        letter: "F",
+        title: "F: Financial Strength & Tokenomics",
+        meaning: "Measures network reserve value (TVL/treasury) and whether annual supply emission is sustainable.",
+        formula: "TVL/Reserve >= $5.0B AND Annual Emission <= 4.00% AND Sustainable Tokenomics",
+        pass: fPass,
+        reason: fReason,
+        note: flip.financialNotes || "",
+        checks: cryptoFChecks
+      };
     } else {
+      var cash = Number(flip.cashBillions) || 0;
+      var debt = Number(flip.totalDebtBillions) || 0;
+      var halfDebt = debt * 0.5;
+      var fcfOk = !!flip.positiveFreeCashFlow;
+      var debtRatioOk = cash >= halfDebt;
+      var cashFloorOk = cash >= 15;
+      var runwayOk = debtRatioOk || cashFloorOk;
       fPass = typeof flip.financialPassOverride === "boolean"
         ? flip.financialPassOverride
-        : !!(flip.positiveFreeCashFlow && (flip.cashBillions >= flip.totalDebtBillions * 0.5 || flip.cashBillions >= 15));
+        : !!(fcfOk && runwayOk);
       fReason = fPass
-        ? "Fortress balance sheet ($" + Number(flip.cashBillions).toFixed(1) + "B cash vs $" + Number(flip.totalDebtBillions).toFixed(1) + "B debt, FCF+)"
-        : "Weak survival runway ($" + Number(flip.cashBillions).toFixed(1) + "B cash vs $" + Number(flip.totalDebtBillions).toFixed(1) + "B debt, " +
-          (flip.positiveFreeCashFlow ? "high leverage" : "negative FCF / cash burn") + ")";
+        ? "Fortress balance sheet ($" + cash.toFixed(1) + "B cash vs $" + debt.toFixed(1) + "B debt, FCF+)"
+        : "Weak survival runway ($" + cash.toFixed(1) + "B cash vs $" + debt.toFixed(1) + "B debt, " +
+          (fcfOk ? "high leverage" : "negative FCF / cash burn") + ")";
+      var runwayDetail = debtRatioOk
+        ? "$" + cash.toFixed(1) + "B cash >= $" + halfDebt.toFixed(1) + "B (50% of $" + debt.toFixed(1) + "B debt)"
+        : cashFloorOk
+          ? "$" + cash.toFixed(1) + "B cash >= $15.0B floor (50% of $" + debt.toFixed(1) + "B debt is $" + halfDebt.toFixed(1) + "B)"
+          : "$" + cash.toFixed(1) + "B cash < $" + halfDebt.toFixed(1) + "B (50% of $" + debt.toFixed(1) + "B debt) & < $15.0B";
+      var stockFChecks = [
+        {
+          label: "Free Cash Flow (> 0)",
+          detail: fcfOk ? "Positive (FCF+)" : "Negative (Cash burn)",
+          pass: fcfOk
+        },
+        {
+          label: "Liquidity Runway (need 1 of 2)",
+          detail: runwayDetail,
+          pass: runwayOk
+        }
+      ];
+      if (typeof flip.financialPassOverride === "boolean") {
+        stockFChecks.push({
+          label: "Scorecard Override",
+          detail: flip.financialPassOverride ? "Explicit Pass" : "Explicit Fail",
+          pass: flip.financialPassOverride
+        });
+      }
+      fPillar = {
+        letter: "F",
+        title: "F: Financial Strength (Balance Sheet & FCF)",
+        meaning: "Checks balance-sheet survival runway (cash vs. debt) and positive free cash flow.",
+        formula: "Positive FCF AND (Cash >= 50% of Total Debt OR Cash >= $15.0B)",
+        pass: fPass,
+        reason: fReason,
+        note: flip.financialNotes || "",
+        checks: stockFChecks
+      };
     }
 
-    var lPass = !!(flip.leadershipPass && (flip.founderLedOrAligned || flip.insiderOwnershipPercent >= 1.0));
+    var insider = Number(flip.insiderOwnershipPercent) || 0;
+    var leadOk = !!flip.leadershipPass;
+    var founderOk = !!flip.founderLedOrAligned;
+    var insiderOk = insider >= 1.0;
+    var skinOk = founderOk || insiderOk;
+    var lPass = !!(leadOk && skinOk);
     var lReason = lPass
-      ? (flip.founderLedOrAligned ? "Founder/Visionary-aligned" : "Aligned operators") + " (" + Number(flip.insiderOwnershipPercent).toFixed(1) + "% skin in the game)"
-      : "Weak leadership alignment / mercenary management (" + Number(flip.insiderOwnershipPercent).toFixed(1) + "% insider ownership)";
+      ? (founderOk ? "Founder/Visionary-aligned" : "Aligned operators") + " (" + insider.toFixed(1) + "% skin in the game)"
+      : "Weak leadership alignment / mercenary management (" + insider.toFixed(1) + "% insider ownership)";
+    var lPillar = {
+      letter: "L",
+      title: "L: Leadership & Skin in the Game",
+      meaning: "Evaluates executive stewardship, founder/visionary alignment, and insider equity ownership.",
+      formula: "Leadership Pass AND (Founder/Visionary-Aligned OR Insider Ownership >= 1.0%)",
+      pass: lPass,
+      reason: lReason,
+      note: flip.leadershipNotes || "",
+      checks: [
+        {
+          label: "Leadership & Governance",
+          detail: leadOk ? "Execution & stewardship pass" : "Governance / execution fail",
+          pass: leadOk
+        },
+        {
+          label: "Skin in the Game (need 1 of 2)",
+          detail: (founderOk ? "Founder/visionary aligned" : "Non-founder") + " · " + insider.toFixed(1) + "% insider (min 1.0%)",
+          pass: skinOk
+        }
+      ]
+    };
 
-    var iPass = !!(flip.tuesdayToWednesdayPass && flip.industryCategory !== "Discretionary / Non-Critical Consumer");
+    var tuesWedOk = !!flip.tuesdayToWednesdayPass;
+    var category = String(flip.industryCategory || "Market Asset");
+    var sectorOk = category !== "Discretionary / Non-Critical Consumer";
+    var iPass = !!(tuesWedOk && sectorOk);
     var iReason = iPass
-      ? "Passes Tuesday-to-Wednesday Test (" + flip.industryCategory + ")"
-      : "Fails Tuesday-to-Wednesday Test — world moves on Wednesday (" + flip.industryCategory + ")";
+      ? "Passes Tuesday-to-Wednesday Test (" + category + ")"
+      : "Fails Tuesday-to-Wednesday Test — world moves on Wednesday (" + category + ")";
+    var iPillar = {
+      letter: "I",
+      title: "I: Industry (Tuesday-to-Wednesday Test)",
+      meaning: "Checks if global commerce or infrastructure would feel the gap on Wednesday if this vanished on Tuesday.",
+      formula: "Tuesday-to-Wednesday Pass AND Core Non-Discretionary Industry",
+      pass: iPass,
+      reason: iReason,
+      note: category + (flip.industryNotes ? " — " + flip.industryNotes : ""),
+      checks: [
+        {
+          label: "Tuesday-to-Wednesday Test",
+          detail: tuesWedOk ? "Mission-critical (Pass)" : "Substitutable / world moves on (Fail)",
+          pass: tuesWedOk
+        },
+        {
+          label: "Industry Category",
+          detail: category + (sectorOk ? "" : " (Discretionary excluded)"),
+          pass: sectorOk
+        }
+      ]
+    };
 
     var validCompetitors = (Array.isArray(flip.competitors) ? flip.competitors : []).filter(function (c) {
       return c && Number.isFinite(Number(c.marketCapBillions)) && Number(c.marketCapBillions) > 0;
@@ -2215,20 +2346,56 @@
     var isCompetitor10xLarger = competitorSizeRatio >= 10;
     var isNumberOneLeader = !largestCompetitor || candidateCap >= largestCompetitor.marketCapBillions;
     var leadsOrTier1Moat = isNumberOneLeader || (!!flip.dominantTier1MoatOverride && competitorSizeRatio < 3.5);
-    var pPass = !isCompetitor10xLarger && leadsOrTier1Moat && !!flip.profitableOrClearPath;
+    var profitOk = !!flip.profitableOrClearPath;
+    var pPass = !isCompetitor10xLarger && leadsOrTier1Moat && profitOk;
 
     var pReason = "";
     if (isCompetitor10xLarger && largestCompetitor) {
       pReason = "NOT #1 LEADER — Competitor " + largestCompetitor.ticker + " is " + competitorSizeRatio.toFixed(1) + "x larger ($" + largestCompetitor.marketCapBillions + "B vs $" + flip.candidateMarketCapBillions + "B)";
     } else if (!leadsOrTier1Moat && largestCompetitor) {
       pReason = "Lacks #1 Dominance — Trails " + largestCompetitor.ticker + " by " + competitorSizeRatio.toFixed(1) + "x without Tier-1 monopoly moat";
-    } else if (!flip.profitableOrClearPath) {
+    } else if (!profitOk) {
       pReason = "Unproven unit economics — lacks profitability or clear path to profit";
     } else {
       pReason = isNumberOneLeader
         ? "#1 Sector Leader ($" + flip.candidateMarketCapBillions + "B cap) with profitable moat"
         : "Tier-1 Dominant Moat ($" + flip.candidateMarketCapBillions + "B cap) & profitable core";
     }
+
+    var capStr = formatMarketCapBillions(candidateCap);
+    var peerCapStr = largestCompetitor ? formatMarketCapBillions(largestCompetitor.marketCapBillions) : "";
+    var pPillar = {
+      letter: "P",
+      title: "P: Position, Moat & Profitability",
+      meaning: "Verifies #1 sector market-cap leadership (or Tier-1 moat < 3.5x peer), no 10x+ rival, and profitability.",
+      formula: "Peer Ratio < 10.0x AND (#1 Leader OR Tier-1 Moat < 3.5x) AND Profitable",
+      pass: pPass,
+      reason: pReason,
+      note: flip.moatDescription || "",
+      checks: [
+        {
+          label: "10x Rival Disqualifier (< 10x)",
+          detail: largestCompetitor
+            ? largestCompetitor.ticker + " (" + peerCapStr + ") / " + capStr + " = " + competitorSizeRatio.toFixed(2) + "x"
+            : capStr + " cap · no larger rival listed (0.00x)",
+          pass: !isCompetitor10xLarger
+        },
+        {
+          label: "Sector Rank / Moat",
+          detail: isNumberOneLeader
+            ? "#1 Leader (" + capStr + (largestCompetitor ? " >= " + largestCompetitor.ticker + " " + peerCapStr : "") + ")"
+            : largestCompetitor
+              ? "Trails " + largestCompetitor.ticker + " by " + competitorSizeRatio.toFixed(2) + "x" + (leadsOrTier1Moat ? " (Tier-1 moat < 3.5x)" : " (no #1 lead / moat)")
+              : "Trails sector leader",
+          pass: leadsOrTier1Moat
+        },
+        {
+          label: "Profitability",
+          detail: profitOk ? "Profitable / clear path" : "Unproven unit economics",
+          pass: profitOk
+        }
+      ]
+    };
 
     var disqualifyingLetters = [];
     if (!fPass) disqualifyingLetters.push("F");
@@ -2252,7 +2419,8 @@
       fReason: fReason,
       lReason: lReason,
       iReason: iReason,
-      pReason: pReason
+      pReason: pReason,
+      pillars: [fPillar, lPillar, iPillar, pPillar]
     };
   }
 

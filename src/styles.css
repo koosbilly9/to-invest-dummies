@@ -205,6 +205,7 @@ tbody tr:hover td.asset-flip-cell.flip-cell-fail {
 .asset-name a, .asset-sub a { color: inherit; text-decoration: none; }
 .asset-name a:hover, .asset-sub a:hover { text-decoration: underline; }
 .value { font-variant-numeric: tabular-nums; }
+#assets td.current-price { font-size: 16px; font-weight: 750; }
 .sentiment { display: inline-flex; min-width: 92px; justify-content: center; padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .positive { color: var(--green); }
 .negative { color: var(--red); }
@@ -604,25 +605,46 @@ button.flip-icon-close:hover:not(:disabled) {
   align-items: center;
   gap: 8px;
 }
-.flip-light {
+.flip-lights:has([interestfor]:is(:interest-source, .interest-source)) [interestfor],
+.flip-notes-list:has([interestfor]:is(:interest-source, .interest-source)) [interestfor] {
+  --interest-delay-start: 0s;
+}
+button.flip-light {
+  --interest-delay-start: 0.15s;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 0.15s;
+  interest-delay-end: var(--interest-delay-end);
   display: grid;
   width: 34px;
   height: 34px;
+  padding: 0;
   place-items: center;
   border-radius: 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13px;
   font-weight: 850;
+  cursor: help;
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 }
-.flip-light.is-pass {
+button.flip-light.is-pass {
   border: 1px solid rgba(16, 185, 129, 0.5);
   background: rgba(16, 185, 129, 0.16);
   color: #6ee7b7;
 }
-.flip-light.is-fail {
+button.flip-light.is-pass:is(:hover:not(:disabled), :focus-visible, :interest-source, .interest-source) {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.28);
+  transform: translateY(-1px);
+}
+button.flip-light.is-fail {
   border: 1px solid rgba(244, 63, 94, 0.55);
   background: rgba(244, 63, 94, 0.16);
   color: #fda4af;
+}
+button.flip-light.is-fail:is(:hover:not(:disabled), :focus-visible, :interest-source, .interest-source) {
+  border-color: #fb7185;
+  background: rgba(244, 63, 94, 0.28);
+  transform: translateY(-1px);
 }
 .flip-status-badge {
   display: inline-flex;
@@ -690,7 +712,7 @@ button.flip-icon-close:hover:not(:disabled) {
 .flip-notes-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 5px;
   margin: 2px 0;
   padding: 0;
   list-style: none;
@@ -698,21 +720,254 @@ button.flip-icon-close:hover:not(:disabled) {
   line-height: 1.45;
   color: #cbd5e1;
 }
-.flip-notes-list li {
+.flip-note-item {
+  position: relative;
+}
+button.flip-note-trigger {
+  --interest-delay-start: 0.15s;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 0.15s;
+  interest-delay-end: var(--interest-delay-end);
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  width: calc(100% + 16px);
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  cursor: help;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+button.flip-note-trigger.is-pass:is(:hover:not(:disabled), :focus-visible, :interest-source, .interest-source) {
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.08);
+}
+button.flip-note-trigger.is-fail:is(:hover:not(:disabled), :focus-visible, :interest-source, .interest-source) {
+  border-color: rgba(244, 63, 94, 0.42);
+  background: rgba(244, 63, 94, 0.09);
 }
 .flip-note-letter {
   flex: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 800;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 .flip-note-letter.is-pass {
   color: #34d399;
 }
 .flip-note-letter.is-fail {
   color: #fb7185;
+}
+.flip-note-text {
+  min-width: 0;
+}
+
+@supports not selector(:popover-open) {
+  [popover].flip-calc-popover:not(.\:popover-open):not(.is-visible) {
+    display: none;
+  }
+}
+[popover].flip-calc-popover {
+  display: none;
+  width: min(410px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  padding: 13px 15px;
+  border: 1px solid rgba(51, 65, 85, 0.95);
+  border-radius: 14px;
+  background: #070d17;
+  color: #e2e8f0;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78);
+  text-align: left;
+  white-space: normal;
+  z-index: 60;
+}
+[popover].flip-calc-popover.is-pass {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+[popover].flip-calc-popover.is-fail {
+  border-color: rgba(244, 63, 94, 0.58);
+}
+[popover].flip-calc-popover:is(:popover-open, .\:popover-open, .is-visible) {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@starting-style {
+  [popover].flip-calc-popover:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [popover].flip-calc-popover {
+    transition: opacity 0.16s ease, transform 0.16s ease, display 0.16s ease, overlay 0.16s ease;
+    transition-behavior: allow-discrete;
+  }
+}
+@supports (position-area: block-start) {
+  [popover].flip-calc-popover:is(:popover-open, .\:popover-open) {
+    position: fixed;
+    inset: auto;
+    margin: 8px 0;
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+  [popover].flip-calc-popover.is-visible {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    top: var(--flip-pop-top, 16px);
+    left: var(--flip-pop-left, 16px);
+  }
+}
+@supports not (position-area: block-start) {
+  [popover].flip-calc-popover:is(:popover-open, .\:popover-open, .is-visible) {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    top: var(--flip-pop-top, 16px);
+    left: var(--flip-pop-left, 16px);
+  }
+}
+.flip-calc-header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(30, 41, 59, 0.95);
+}
+.flip-calc-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.flip-calc-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.flip-calc-verdict-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.flip-calc-verdict-pill.is-pass {
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+.flip-calc-verdict-pill.is-fail {
+  border: 1px solid rgba(244, 63, 94, 0.52);
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+}
+.flip-calc-meaning {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+.flip-calc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 10px;
+}
+.flip-calc-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid rgba(30, 41, 59, 0.95);
+  border-radius: 8px;
+  background: #0d1624;
+}
+.flip-calc-rule-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.flip-calc-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #cbd5e1;
+  white-space: normal;
+}
+.flip-calc-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flip-calc-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.38;
+}
+.flip-calc-icon {
+  display: grid;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  place-items: center;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.flip-calc-check.is-pass .flip-calc-icon {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+.flip-calc-check.is-fail .flip-calc-icon {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fb7185;
+}
+.flip-calc-check-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.flip-calc-check-label {
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.flip-calc-check-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.flip-calc-summary {
+  padding-top: 7px;
+  border-top: 1px solid rgba(30, 41, 59, 0.9);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.flip-calc-summary.is-pass {
+  color: #6ee7b7;
+}
+.flip-calc-summary.is-fail {
+  color: #fda4af;
 }
 .flip-card-footer {
   display: flex;

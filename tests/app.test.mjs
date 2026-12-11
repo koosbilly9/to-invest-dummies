@@ -584,6 +584,56 @@ test("evaluates F-L-I-P scorecards for all shortlist assets and maps green/red s
   assert.equal(nvdaEval.allGreen, true);
   assert.equal(formatMarketCapBillions(3380), "$3.38T");
   assert.equal(formatMarketCapBillions(348), "$348B");
+
+  // Every asset produces 4 pillar calculation cards (F, L, I, P) matching fPass/lPass/iPass/pPass
+  for (const asset of ASSETS) {
+    const card = getFlipCardData(asset.key, {});
+    assert.equal(card.evaluation.pillars.length, 4);
+    assert.deepEqual(
+      card.evaluation.pillars.map((p) => p.letter),
+      ["F", "L", "I", "P"],
+    );
+    assert.deepEqual(
+      card.evaluation.pillars.map((p) => p.pass),
+      [
+        card.evaluation.fPass,
+        card.evaluation.lPass,
+        card.evaluation.iPass,
+        card.evaluation.pPass,
+      ],
+    );
+    for (const pillar of card.evaluation.pillars) {
+      assert.ok(pillar.title.startsWith(`${pillar.letter}:`), `Expected header starting with ${pillar.letter}:`);
+      assert.ok(pillar.meaning.length > 10);
+      assert.ok(pillar.formula.length > 10);
+      assert.ok(Array.isArray(pillar.checks) && pillar.checks.length >= 2);
+    }
+  }
+
+  // Nokia (NOK): F calculation shows $10.0B cash >= $2.0B (50% of $4.0B debt) + Positive FCF
+  const nokCard = getFlipCardData("NOK", {});
+  const nokF = nokCard.evaluation.pillars[0];
+  assert.equal(nokF.letter, "F");
+  assert.equal(nokF.pass, true);
+  assert.match(nokF.title, /F: Financial Strength/);
+  assert.equal(nokF.checks[0].pass, true);
+  assert.match(nokF.checks[0].detail, /Positive \(FCF\+\)/);
+  assert.equal(nokF.checks[1].pass, true);
+  assert.match(nokF.checks[1].detail, /\$10\.0B cash >= \$2\.0B \(50% of \$4\.0B debt\)/);
+
+  // Coca-Cola (KO): F calculation shows $15.5B cash passing via >= $15.0B fortress floor
+  const koF = koCard.evaluation.pillars[0];
+  assert.equal(koF.pass, true);
+  assert.match(koF.checks[1].detail, /\$15\.5B cash >= \$15\.0B floor/);
+
+  // Solana (SOL): crypto F calculation shows 4.70%/yr failing <= 4.00% cap while TVL passes
+  const solF = solCard.evaluation.pillars[0];
+  assert.equal(solF.pass, false);
+  assert.match(solF.title, /F: Financial Strength & Tokenomics/);
+  assert.equal(solF.checks[0].pass, true);
+  assert.match(solF.checks[0].detail, /\$8\.6B vs\. \$5\.0B min/);
+  assert.equal(solF.checks[1].pass, false);
+  assert.match(solF.checks[1].detail, /4\.70%\/yr vs\. 4\.00% cap/);
 });
 
 test("enriches F-L-I-P card quotes using existing Binance and Yahoo endpoints without a new worker", async () => {
