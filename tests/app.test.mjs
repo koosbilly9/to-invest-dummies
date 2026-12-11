@@ -41,7 +41,7 @@ const {
 test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and US stocks in ASSETS", () => {
   assert.deepEqual(
     ASSETS.map((a) => a.key),
-    ["BTC", "ETH", "XRP", "SOL", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "KO"],
+    ["BTC", "ETH", "XRP", "SOL", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "KO", "NOK", "MSTR", "STRC", "SHAZ"],
   );
   const xrp = ASSETS.find((a) => a.key === "XRP");
   assert.deepEqual(xrp, {
@@ -98,6 +98,10 @@ test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and U
   assert.equal(assetIconText("AMZN"), "AMZN");
   assert.equal(assetIconText("NVDA"), "NVDA");
   assert.equal(assetIconText("KO"), "KO");
+  assert.equal(assetIconText("NOK"), "NOK");
+  assert.equal(assetIconText("MSTR"), "MSTR");
+  assert.equal(assetIconText("STRC"), "STRC");
+  assert.equal(assetIconText("SHAZ"), "SHAZ");
 });
 
 test("calculates five-year candle extremes and the completed 200-day cycle", () => {

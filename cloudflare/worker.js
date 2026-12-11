@@ -68,6 +68,10 @@ const YAHOO_SYMBOLS = {
   amzn: "AMZN",
   nvda: "NVDA",
   ko: "KO",
+  nokia: "NOK",
+  mstr: "MSTR",
+  strc: "STRC",
+  shaz: "SHAZ",
 };
 const STOOQ_SYMBOLS = {
   sp500: "^spx",
@@ -78,6 +82,10 @@ const STOOQ_SYMBOLS = {
   amzn: "amzn.us",
   nvda: "nvda.us",
   ko: "ko.us",
+  nokia: "nok.us",
+  mstr: "mstr.us",
+  strc: "strc.us",
+  shaz: "shaz.us",
 };
 const MONEYWEB_FUNDS = {
   coronation: {

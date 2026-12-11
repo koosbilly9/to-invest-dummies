@@ -119,6 +119,10 @@ test("GET /history serves US stock history for Google, Apple, Microsoft, Amazon,
       amzn: "AMZN",
       nvda: "NVDA",
       ko: "KO",
+      nokia: "NOK",
+      mstr: "MSTR",
+      strc: "STRC",
+      shaz: "SHAZ",
     };
     const yesterdayTs = Math.floor((Date.now() - 2 * 86400000) / 1000);
     for (const [asset, yahooSymbol] of Object.entries(expectedSymbols)) {

@@ -1,11 +1,26 @@
 # Invest like a dummy
 
-A static, single-page Angular market snapshot for BTC, ETH, XRP, SOL, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, and Coca-Cola.
+A static, single-page Angular market snapshot for BTC, ETH, XRP, SOL, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, Coca-Cola, Nokia, Strategy/MicroStrategy, STRC, and SHAZ.
+
+## Bun
+
+Bun is the JavaScript runtime and package manager used for this project. It runs scripts from `package.json`, executes the tests, and replaces `npm` for the common project commands.
+
+### Most-used commands
+
+- `bun install` - Install dependencies from `package.json`.
+- `bun run start` - Start the Angular development server.
+- `bun test tests/*.test.mjs` - Run all application and Worker tests.
+- `bun run build` - Build the Angular application and copy the deployable files to the project root.
+- `bun x wrangler dev` - Run the Cloudflare Worker locally.
+- `bun x wrangler deploy` - Deploy the Cloudflare Worker.
+- `bun pm ls` - Show installed dependencies.
+- `bun --version` - Print the installed Bun version.
 
 ## Data and indicators
 
 - Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, `SOL`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`, `SOLUSDT`).
-- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us` free daily CSV feed).
+- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO`, `NOK`, `MSTR`, `STRC`, `SHAZ` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us`, `nok.us`, `mstr.us`, `strc.us`, `shaz.us` free daily CSV feed).
 - Coronation Top 20 history: Moneyweb / ProfileData five-year daily unit trust NAV feed (`CNTF`, converted from South African cents per unit to `ZAR`).
 - Global money vs. hard assets pie chart: `GET /api/money-market` on `cloudflare/worker.js` serves Global Fiat M2 (`$103.9T`), Gold (`$24.6T`), Silver (`$2.3T`), and live total cryptocurrency market cap from CoinGecko `/api/v3/global` (`$2.0T` fallback), cached for 1 hour via `caches.default` and rendered as a 3D stepped SVG pie chart.
 - Fear/greed: Alternative.me's crypto index, shown for crypto only.
