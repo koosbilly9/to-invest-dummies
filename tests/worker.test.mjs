@@ -77,7 +77,6 @@ test("GET /listings falls back to Binance spot ticker when CoinMarketCap returns
           { symbol: "BTCUSDT", price: "95000.12" },
           { symbol: "ETHUSDT", price: "3400.50" },
           { symbol: "XRPUSDT", price: "2.15" },
-          { symbol: "SOLUSDT", price: "225.40" },
         ]),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -92,15 +91,12 @@ test("GET /listings falls back to Binance spot ticker when CoinMarketCap returns
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.source, "Binance");
-    assert.equal(body.data.length, 4);
+    assert.equal(body.data.length, 3);
     assert.equal(body.data[0].symbol, "BTC");
     assert.equal(body.data[0].quote.USD.price, 95000.12);
     assert.ok(body.predictions && body.predictions.assets && body.predictions.assets.BTC);
     assert.ok(body.predictions.assets.BTC.bull5y > body.predictions.assets.BTC.bull1y);
     assert.ok(body.predictions.assets.BTC.bear1y < 95000.12);
-    assert.ok(body.predictions.assets.SOL);
-    assert.ok(body.predictions.assets.SOL.bull5y > body.predictions.assets.SOL.bull1y);
-    assert.ok(body.predictions.assets.SOL.bear1y < 225.4);
   } finally {
     globalThis.fetch = originalFetch;
     console.error = originalError;
@@ -119,10 +115,13 @@ test("GET /history serves US stock history for Google, Apple, Microsoft, Amazon,
       amzn: "AMZN",
       nvda: "NVDA",
       ko: "KO",
+      meta: "META",
       nokia: "NOK",
       mstr: "MSTR",
       strc: "STRC",
       shaz: "SHAZ",
+      mu: "MU",
+      vrt: "VRT",
     };
     const yesterdayTs = Math.floor((Date.now() - 2 * 86400000) / 1000);
     for (const [asset, yahooSymbol] of Object.entries(expectedSymbols)) {

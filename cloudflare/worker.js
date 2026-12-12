@@ -16,7 +16,6 @@ const CRYPTO_FALLBACK_COINS = [
   { id: 1, name: "Bitcoin", symbol: "BTC", slug: "bitcoin", binanceSymbol: "BTCUSDT", drift: 0.24, vol: 0.52 },
   { id: 1027, name: "Ethereum", symbol: "ETH", slug: "ethereum", binanceSymbol: "ETHUSDT", drift: 0.22, vol: 0.62 },
   { id: 52, name: "XRP", symbol: "XRP", slug: "xrp", binanceSymbol: "XRPUSDT", drift: 0.20, vol: 0.72 },
-  { id: 5426, name: "Solana", symbol: "SOL", slug: "solana", binanceSymbol: "SOLUSDT", drift: 0.25, vol: 0.78 },
 ];
 
 export function buildCryptoPredictions(listingsRows, now = new Date()) {
@@ -68,10 +67,13 @@ const YAHOO_SYMBOLS = {
   amzn: "AMZN",
   nvda: "NVDA",
   ko: "KO",
+  meta: "META",
   nokia: "NOK",
   mstr: "MSTR",
   strc: "STRC",
   shaz: "SHAZ",
+  mu: "MU",
+  vrt: "VRT",
 };
 const STOOQ_SYMBOLS = {
   sp500: "^spx",
@@ -82,10 +84,13 @@ const STOOQ_SYMBOLS = {
   amzn: "amzn.us",
   nvda: "nvda.us",
   ko: "ko.us",
+  meta: "meta.us",
   nokia: "nok.us",
   mstr: "mstr.us",
   strc: "strc.us",
   shaz: "shaz.us",
+  mu: "mu.us",
+  vrt: "vrt.us",
 };
 const MONEYWEB_FUNDS = {
   coronation: {

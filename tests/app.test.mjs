@@ -43,10 +43,10 @@ const {
   writePortfolioCookie,
 } = require("../app.js");
 
-test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and US stocks in ASSETS", () => {
+test("includes BTC, ETH, XRP, S&P 500, Nasdaq 100, Coronation Top 20, and US stocks in ASSETS", () => {
   assert.deepEqual(
     ASSETS.map((a) => a.key),
-    ["BTC", "ETH", "XRP", "SOL", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "KO", "NOK", "MSTR", "STRC", "SHAZ"],
+    ["BTC", "ETH", "XRP", "SP500", "NASDAQ100", "CORONATION", "GOOGL", "AAPL", "MSFT", "AMZN", "NVDA", "KO", "META", "NOK", "MSTR", "STRC", "SHAZ", "MU", "VRT"],
   );
   const xrp = ASSETS.find((a) => a.key === "XRP");
   assert.deepEqual(xrp, {
@@ -58,15 +58,29 @@ test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and U
     url: "https://xrpl.org",
     slug: "xrp",
   });
-  const sol = ASSETS.find((a) => a.key === "SOL");
-  assert.deepEqual(sol, {
-    key: "SOL",
-    name: "Solana",
-    type: "crypto",
-    symbol: "SOLUSDT",
+  const mu = ASSETS.find((a) => a.key === "MU");
+  assert.deepEqual(mu, {
+    key: "MU",
+    name: "Micron",
+    type: "stock",
+    ticker: "mu",
+    yahooSymbol: "MU",
+    stooqSymbol: "mu.us",
     currency: "USD",
-    url: "https://solana.com",
-    slug: "solana",
+    url: "https://www.micron.com",
+    quoteUrl: "https://finance.yahoo.com/quote/MU/",
+  });
+  const vrt = ASSETS.find((a) => a.key === "VRT");
+  assert.deepEqual(vrt, {
+    key: "VRT",
+    name: "Vertiv",
+    type: "stock",
+    ticker: "vrt",
+    yahooSymbol: "VRT",
+    stooqSymbol: "vrt.us",
+    currency: "USD",
+    url: "https://www.vertiv.com",
+    quoteUrl: "https://finance.yahoo.com/quote/VRT/",
   });
   const ko = ASSETS.find((a) => a.key === "KO");
   assert.deepEqual(ko, {
@@ -79,6 +93,18 @@ test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and U
     currency: "USD",
     url: "https://www.coca-colacompany.com",
     quoteUrl: "https://finance.yahoo.com/quote/KO/",
+  });
+  const meta = ASSETS.find((a) => a.key === "META");
+  assert.deepEqual(meta, {
+    key: "META",
+    name: "Meta",
+    type: "stock",
+    ticker: "meta",
+    yahooSymbol: "META",
+    stooqSymbol: "meta.us",
+    currency: "USD",
+    url: "https://about.meta.com",
+    quoteUrl: "https://finance.yahoo.com/quote/META/",
   });
   const googl = ASSETS.find((a) => a.key === "GOOGL");
   assert.deepEqual(googl, {
@@ -93,7 +119,6 @@ test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and U
     quoteUrl: "https://finance.yahoo.com/quote/GOOGL/",
   });
   assert.equal(assetIconText("XRP"), "XRP");
-  assert.equal(assetIconText("SOL"), "SOL");
   assert.equal(assetIconText("NASDAQ100"), "N100");
   assert.equal(assetIconText("CORONATION"), "C20");
   assert.equal(assetIconText("SP500"), "S&P");
@@ -103,10 +128,13 @@ test("includes BTC, ETH, XRP, SOL, S&P 500, Nasdaq 100, Coronation Top 20, and U
   assert.equal(assetIconText("AMZN"), "AMZN");
   assert.equal(assetIconText("NVDA"), "NVDA");
   assert.equal(assetIconText("KO"), "KO");
+  assert.equal(assetIconText("META"), "META");
   assert.equal(assetIconText("NOK"), "NOK");
   assert.equal(assetIconText("MSTR"), "MSTR");
   assert.equal(assetIconText("STRC"), "STRC");
   assert.equal(assetIconText("SHAZ"), "SHAZ");
+  assert.equal(assetIconText("MU"), "MU");
+  assert.equal(assetIconText("VRT"), "VRT");
 });
 
 test("calculates five-year candle extremes and the completed 200-day cycle", () => {
@@ -355,7 +383,7 @@ test("fetches USD/ZAR market opening exchange rate, caches it for the day, and r
   }
 });
 
-test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 4 crypto and detects changes on Worker price checks", () => {
+test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 3 crypto and detects changes on Worker price checks", () => {
   const storeMap = new Map();
   const fakeStorage = {
     getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
@@ -378,36 +406,32 @@ test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 4 crypto and det
     BTC: { indicators: { current: 60000, ma200: 70000, high: 120000, low: 16000, cycle: "Bear" } },
     ETH: { indicators: { current: 1800, ma200: 2100, high: 4800, low: 900, cycle: "Bear" } },
     XRP: { indicators: { current: 2.0, ma200: 1.7, high: 3.4, low: 0.3, cycle: "Bull" } },
-    SOL: { indicators: { current: 180, ma200: 165, high: 295, low: 18, cycle: "Bull" } },
     SP500: { indicators: { current: 5900, ma200: 5500, high: 6000, low: 3600, cycle: "Bull" } },
   };
 
-  // First price check sets baseline for top 4 crypto only (BTC, ETH, XRP, SOL)
+  // First price check sets baseline for top 3 crypto only (BTC, ETH, XRP)
   const check1 = evaluatePredictionsOnPriceCheck(initialMarketData, {
     nowMs: Date.UTC(2026, 10, 30, 8, 0),
     storage: fakeStorage,
   });
   assert.deepEqual(
     check1.rows.map((r) => r.key),
-    ["BTC", "ETH", "XRP", "SOL"],
+    ["BTC", "ETH", "XRP"],
   );
   assert.equal(check1.changedCount, 0);
   assert.equal(check1.rows[0].lastDiff.isInitial, true);
-  assert.ok(check1.assets.SOL.bull5y > check1.assets.SOL.bull1y);
-  assert.ok(check1.assets.SOL.bear1y < 180);
 
   // Second Worker price check with BTC moving up +20% and flipping to Bull cycle
   const updatedMarketData = {
     BTC: { indicators: { current: 72000, ma200: 70000, high: 120000, low: 16000, cycle: "Bull" } },
     ETH: { indicators: { current: 1800, ma200: 2100, high: 4800, low: 900, cycle: "Bear" } },
     XRP: { indicators: { current: 1.9, ma200: 1.7, high: 3.4, low: 0.3, cycle: "Bull" } },
-    SOL: { indicators: { current: 198, ma200: 165, high: 295, low: 18, cycle: "Bull" } },
   };
   const check2 = evaluatePredictionsOnPriceCheck(updatedMarketData, {
     nowMs: Date.UTC(2026, 10, 30, 9, 0),
     storage: fakeStorage,
   });
-  assert.equal(check2.changedCount, 3);
+  assert.equal(check2.changedCount, 2);
   assert.equal(check2.assets.BTC.lastDiff.changed, true);
   assert.equal(check2.assets.BTC.lastDiff.priceDeltaPct, 20);
   assert.equal(check2.assets.BTC.lastDiff.cycleChanged, true);
@@ -416,8 +440,6 @@ test("calculates 1Y, 3Y, and 5Y bear & bull predictions for top 4 crypto and det
   assert.equal(check2.assets.ETH.lastDiff.changed, false);
   assert.equal(check2.assets.XRP.lastDiff.changed, true);
   assert.equal(check2.assets.XRP.lastDiff.priceDeltaPct, -5);
-  assert.equal(check2.assets.SOL.lastDiff.changed, true);
-  assert.equal(check2.assets.SOL.lastDiff.priceDeltaPct, 10);
 });
 
 test("calculates loaded portfolio USD and ZAR values at each predicted horizon price", () => {
@@ -569,16 +591,23 @@ test("evaluates F-L-I-P scorecards for all shortlist assets and maps green/red s
   assert.equal(xrpCard.evaluation.isCompetitor10xLarger, true);
   assert.equal(xrpCard.inPortfolio, false);
 
-  const solCard = getFlipCardData("SOL", {});
-  assert.equal(solCard.evaluation.allGreen, false);
-  assert.deepEqual(solCard.evaluation.disqualifyingLetters, ["F", "P"]);
-  assert.equal(solCard.evaluation.isCompetitor10xLarger, true);
+  const muCard = getFlipCardData("MU", {});
+  assert.equal(muCard.evaluation.allGreen, false);
+  assert.deepEqual(muCard.evaluation.disqualifyingLetters, ["P"]);
+
+  const vrtCard = getFlipCardData("VRT", {});
+  assert.equal(vrtCard.evaluation.allGreen, true);
+  assert.equal(vrtCard.evaluation.greenCount, 4);
 
   const koCard = getFlipCardData("KO", {});
   assert.equal(koCard.evaluation.allGreen, true);
   assert.equal(koCard.evaluation.greenCount, 4);
   assert.equal(koCard.evaluation.isNumberOneLeader, true);
+  const metaCard = getFlipCardData("META", {});
+  assert.equal(metaCard.evaluation.allGreen, true);
+  assert.equal(metaCard.evaluation.greenCount, 4);
   assert.equal(FLIP_PROFILES.INTC, undefined);
+  assert.equal(FLIP_PROFILES.SOL, undefined);
 
   const nvdaEval = evaluateFlipScorecard("STOCK", FLIP_PROFILES.NVDA.flip);
   assert.equal(nvdaEval.allGreen, true);
@@ -626,14 +655,14 @@ test("evaluates F-L-I-P scorecards for all shortlist assets and maps green/red s
   assert.equal(koF.pass, true);
   assert.match(koF.checks[1].detail, /\$15\.5B cash >= \$15\.0B floor/);
 
-  // Solana (SOL): crypto F calculation shows 4.70%/yr failing <= 4.00% cap while TVL passes
-  const solF = solCard.evaluation.pillars[0];
-  assert.equal(solF.pass, false);
-  assert.match(solF.title, /F: Financial Strength & Tokenomics/);
-  assert.equal(solF.checks[0].pass, true);
-  assert.match(solF.checks[0].detail, /\$8\.6B vs\. \$5\.0B min/);
-  assert.equal(solF.checks[1].pass, false);
-  assert.match(solF.checks[1].detail, /4\.70%\/yr vs\. 4\.00% cap/);
+  // XRP: crypto F calculation shows 4.50%/yr failing <= 4.00% cap and $0.1B failing $5.0B TVL min
+  const xrpF = xrpCard.evaluation.pillars[0];
+  assert.equal(xrpF.pass, false);
+  assert.match(xrpF.title, /F: Financial Strength & Tokenomics/);
+  assert.equal(xrpF.checks[0].pass, false);
+  assert.match(xrpF.checks[0].detail, /\$0\.1B vs\. \$5\.0B min/);
+  assert.equal(xrpF.checks[1].pass, false);
+  assert.match(xrpF.checks[1].detail, /4\.50%\/yr vs\. 4\.00% cap/);
 });
 
 test("enriches F-L-I-P card quotes using existing Binance and Yahoo endpoints without a new worker", async () => {

@@ -1,6 +1,6 @@
 # Invest like a dummy
 
-A static, single-page Angular market snapshot for BTC, ETH, XRP, SOL, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, Coca-Cola, Nokia, Strategy/MicroStrategy, STRC, and SHAZ.
+A static, single-page Angular market snapshot for BTC, ETH, XRP, the S&P 500, Nasdaq 100, Coronation Top 20, Google, Apple, Microsoft, Amazon, Nvidia, Coca-Cola, Meta, Nokia, Strategy/MicroStrategy, STRC, SHAZ, Micron, and Vertiv.
 
 ## Bun
 
@@ -19,8 +19,8 @@ Bun is the JavaScript runtime and package manager used for this project. It runs
 
 ## Data and indicators
 
-- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, `SOL`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`, `SOLUSDT`).
-- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO`, `NOK`, `MSTR`, `STRC`, `SHAZ` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us`, `nok.us`, `mstr.us`, `strc.us`, `shaz.us` free daily CSV feed).
+- Crypto prices: CoinMarketCap (`BTC`, `ETH`, `XRP`, with Binance spot ticker fallback). Crypto history: Binance daily candles (`BTCUSDT`, `ETHUSDT`, `XRPUSDT`).
+- Index & US stock history: Yahoo Finance (`^GSPC`, `^NDX`, `GOOGL`, `AAPL`, `MSFT`, `AMZN`, `NVDA`, `KO`, `META`, `NOK`, `MSTR`, `STRC`, `SHAZ`, `MU`, `VRT` chart API and history page fallback) and Stooq (`^spx`, `^ndx`, `googl.us`, `aapl.us`, `msft.us`, `amzn.us`, `nvda.us`, `ko.us`, `meta.us`, `nok.us`, `mstr.us`, `strc.us`, `shaz.us`, `mu.us`, `vrt.us` free daily CSV feed).
 - Coronation Top 20 history: Moneyweb / ProfileData five-year daily unit trust NAV feed (`CNTF`, converted from South African cents per unit to `ZAR`).
 - Global money vs. hard assets pie chart: `GET /api/money-market` on `cloudflare/worker.js` serves Global Fiat M2 (`$103.9T`), Gold (`$24.6T`), Silver (`$2.3T`), and live total cryptocurrency market cap from CoinGecko `/api/v3/global` (`$2.0T` fallback), cached for 1 hour via `caches.default` and rendered as a 3D stepped SVG pie chart.
 - Fear/greed: Alternative.me's crypto index for crypto, and [FearGreedChart.com](https://feargreedchart.com/api-docs) (`GET /api/?action=all`) for stocks and stock indices (`S&P 500`, `Nasdaq 100`, and all `stock` rows).

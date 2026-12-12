@@ -716,7 +716,7 @@ export interface PredictionRowView {
           <div class="board-head">
             <div>
               <h2 id="predictions-heading">
-                Top 4 crypto bear &amp; bull price predictions
+                Top 3 crypto bear &amp; bull price predictions
               </h2>
               <div class="asset-sub">
                 1-year, 3-year, and 5-year quantile &amp; cycle-channel
@@ -904,7 +904,7 @@ export interface PredictionRowView {
       <footer>
         Cryptocurrency prices are from CoinMarketCap; crypto history is from
         Binance. S&amp;P 500, Nasdaq 100, and US stock (Google, Apple,
-        Microsoft, Amazon, Nvidia, Coca-Cola) history is from Yahoo Finance and
+        Microsoft, Amazon, Nvidia, Coca-Cola, Meta, Micron, Vertiv) history is from Yahoo Finance and
         Stooq. Coronation Top 20 (Class A, JSE code CNTF) five-year daily NAV
         history is sourced from Moneyweb / ProfileData. Global money market cap
         compares baseline Global Fiat M2 ($103.9T), Gold ($24.6T), and Silver

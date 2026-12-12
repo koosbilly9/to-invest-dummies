@@ -7,17 +7,16 @@
   var FNG = "https://api.alternative.me/fng/";
   var STOCK_FNG = "https://feargreedchart.com/api/?action=all";
   var COINGECKO_GLOBAL = "https://api.coingecko.com/api/v3/global";
-  var CACHE_KEY = "invest-dummies-market-v11";
+  var CACHE_KEY = "invest-dummies-market-v13";
   var CACHE_MS = 60 * 60 * 1000;
   var PORTFOLIO_COOKIE_KEY = "invest_dummies_portfolio";
   var USD_ZAR_CACHE_KEY = "invest-dummies-usdzar-open-v1";
   var PREDICTIONS_CACHE_KEY = "invest-dummies-predictions-v1";
-  var TOP_CRYPTO_KEYS = ["BTC", "ETH", "XRP", "SOL"];
+  var TOP_CRYPTO_KEYS = ["BTC", "ETH", "XRP"];
   var CRYPTO_PREDICTION_PROFILES = {
     BTC: { drift: 0.24, vol: 0.52 },
     ETH: { drift: 0.22, vol: 0.62 },
-    XRP: { drift: 0.20, vol: 0.72 },
-    SOL: { drift: 0.25, vol: 0.78 }
+    XRP: { drift: 0.20, vol: 0.72 }
   };
   var memoryUsdZarCache = null;
   var memoryPredictionsCache = null;
@@ -67,7 +66,6 @@
     { key: "BTC", name: "Bitcoin", type: "crypto", symbol: "BTCUSDT", currency: "USD", url: "https://bitcoin.org", slug: "bitcoin" },
     { key: "ETH", name: "Ethereum", type: "crypto", symbol: "ETHUSDT", currency: "USD", url: "https://ethereum.org", slug: "ethereum" },
     { key: "XRP", name: "XRP", type: "crypto", symbol: "XRPUSDT", currency: "USD", url: "https://xrpl.org", slug: "xrp" },
-    { key: "SOL", name: "Solana", type: "crypto", symbol: "SOLUSDT", currency: "USD", url: "https://solana.com", slug: "solana" },
     { key: "SP500", name: "S&P 500", type: "index", ticker: "sp500", yahooSymbol: "^GSPC", stooqSymbol: "^spx", currency: "USD", url: "https://www.spglobal.com/spdji/en/indices/equity/sp-500/", quoteUrl: "https://finance.yahoo.com/quote/%5EGSPC/" },
     { key: "NASDAQ100", name: "Nasdaq 100", type: "index", ticker: "nasdaq100", yahooSymbol: "^NDX", stooqSymbol: "^ndx", currency: "USD", url: "https://www.nasdaq.com/solutions/nasdaq-100", quoteUrl: "https://finance.yahoo.com/quote/%5ENDX/" },
     { key: "CORONATION", name: "Coronation Top 20", type: "fund", ticker: "coronation", moneywebCode: "CNTF", currency: "ZAR", url: "https://www.coronation.com/en-za/personal/funds/top-20/", quoteUrl: "https://www.moneyweb.co.za/tools-and-data/click-a-unit-trust/CNTF/" },
@@ -77,10 +75,13 @@
     { key: "AMZN", name: "Amazon", type: "stock", ticker: "amzn", yahooSymbol: "AMZN", stooqSymbol: "amzn.us", currency: "USD", url: "https://www.amazon.com", quoteUrl: "https://finance.yahoo.com/quote/AMZN/" },
     { key: "NVDA", name: "Nvidia", type: "stock", ticker: "nvda", yahooSymbol: "NVDA", stooqSymbol: "nvda.us", currency: "USD", url: "https://www.nvidia.com", quoteUrl: "https://finance.yahoo.com/quote/NVDA/" },
     { key: "KO", name: "Coca-Cola", type: "stock", ticker: "ko", yahooSymbol: "KO", stooqSymbol: "ko.us", currency: "USD", url: "https://www.coca-colacompany.com", quoteUrl: "https://finance.yahoo.com/quote/KO/" },
+    { key: "META", name: "Meta", type: "stock", ticker: "meta", yahooSymbol: "META", stooqSymbol: "meta.us", currency: "USD", url: "https://about.meta.com", quoteUrl: "https://finance.yahoo.com/quote/META/" },
     { key: "NOK", name: "Nokia", type: "stock", ticker: "nokia", yahooSymbol: "NOK", stooqSymbol: "nok.us", currency: "USD", url: "https://www.nokia.com", quoteUrl: "https://finance.yahoo.com/quote/NOK/" },
     { key: "MSTR", name: "MicroStrategy", type: "stock", ticker: "mstr", yahooSymbol: "MSTR", stooqSymbol: "mstr.us", currency: "USD", url: "https://www.strategy.com", quoteUrl: "https://finance.yahoo.com/quote/MSTR/" },
     { key: "STRC", name: "Strategy", type: "stock", ticker: "strc", yahooSymbol: "STRC", stooqSymbol: "strc.us", currency: "USD", url: "https://www.strategy.com", quoteUrl: "https://finance.yahoo.com/quote/STRC/" },
-    { key: "SHAZ", name: "SHAZ", type: "stock", ticker: "shaz", yahooSymbol: "SHAZ", stooqSymbol: "shaz.us", currency: "USD", url: "https://finance.yahoo.com/quote/SHAZ/", quoteUrl: "https://finance.yahoo.com/quote/SHAZ/" }
+    { key: "SHAZ", name: "SHAZ", type: "stock", ticker: "shaz", yahooSymbol: "SHAZ", stooqSymbol: "shaz.us", currency: "USD", url: "https://finance.yahoo.com/quote/SHAZ/", quoteUrl: "https://finance.yahoo.com/quote/SHAZ/" },
+    { key: "MU", name: "Micron", type: "stock", ticker: "mu", yahooSymbol: "MU", stooqSymbol: "mu.us", currency: "USD", url: "https://www.micron.com", quoteUrl: "https://finance.yahoo.com/quote/MU/" },
+    { key: "VRT", name: "Vertiv", type: "stock", ticker: "vrt", yahooSymbol: "VRT", stooqSymbol: "vrt.us", currency: "USD", url: "https://www.vertiv.com", quoteUrl: "https://finance.yahoo.com/quote/VRT/" }
   ];
 
   function number(value) {
@@ -1723,39 +1724,6 @@
         profitableOrClearPath: true
       }
     },
-    SOL: {
-      ticker: "SOL",
-      name: "Solana",
-      assetClass: "CRYPTO",
-      sectorTag: "High-Throughput Monolithic L1 Blockchain",
-      defaultPrice: 228.0,
-      currency: "USD",
-      flip: {
-        cashBillions: 0,
-        totalDebtBillions: 0,
-        positiveFreeCashFlow: true,
-        tvlOrTreasuryBillions: 8.6,
-        annualEmissionRatePercent: 4.7,
-        emissionSustainable: false,
-        financialNotes: "Fails F: $8.6B TVL is strong, but annual staking inflation (~4.7%) exceeds the strict <=4.0% threshold.",
-        founderLedOrAligned: true,
-        insiderOwnershipPercent: 12.0,
-        leadershipNotes: "Anatoly Yakovenko & Raj Gokal lead high-velocity engineering execution.",
-        leadershipPass: true,
-        industryCategory: "L1 Blockchain Settlement & Smart Contracts",
-        tuesdayToWednesdayPass: true,
-        industryNotes: "High-speed DEX & consumer crypto execution layer.",
-        candidateMarketCapBillions: 108,
-        competitors: [
-          { name: "Ethereum", ticker: "ETH", marketCapBillions: 348 },
-          { name: "Bitcoin", ticker: "BTC", marketCapBillions: 1870 },
-          { name: "Avalanche", ticker: "AVAX", marketCapBillions: 14 }
-        ],
-        dominantTier1MoatOverride: false,
-        moatDescription: "Fails P: Trails Ethereum ($348B) by 3.2x in smart-contract L1 market cap and TVL.",
-        profitableOrClearPath: true
-      }
-    },
     SP500: {
       ticker: "SP500",
       name: "S&P 500",
@@ -2053,6 +2021,39 @@
         profitableOrClearPath: true
       }
     },
+    META: {
+      ticker: "META",
+      name: "Meta Platforms Inc.",
+      assetClass: "STOCK",
+      sectorTag: "Global Social Graph & Open-Weight Llama AI Infrastructure",
+      defaultPrice: 585.0,
+      currency: "USD",
+      flip: {
+        cashBillions: 70.9,
+        totalDebtBillions: 28.8,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$70.9B cash vs $28.8B debt; $52B+ annual free cash flow with 40%+ operating margins.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 13.5,
+        leadershipNotes: "Founder & CEO Mark Zuckerberg holds controlling voting shares and ~13.5% economic ownership.",
+        leadershipPass: true,
+        industryCategory: "AI & Compute Infrastructure",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "3.29 billion daily active people across WhatsApp, Instagram, and Facebook rely on Meta for communication & SMB commerce.",
+        candidateMarketCapBillions: 1480,
+        competitors: [
+          { name: "Alphabet Inc.", ticker: "GOOGL", marketCapBillions: 2240 },
+          { name: "Snap Inc.", ticker: "SNAP", marketCapBillions: 18 },
+          { name: "Pinterest Inc.", ticker: "PINS", marketCapBillions: 21 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "Unrivaled 3.29B daily active social graph + AI ad targeting engine (82x larger than Snap).",
+        profitableOrClearPath: true
+      }
+    },
     NOK: {
       ticker: "NOK",
       name: "Nokia Corporation",
@@ -2166,6 +2167,72 @@
         competitors: [],
         dominantTier1MoatOverride: false,
         moatDescription: "Review SHAZ's competitive advantages and market position.",
+        profitableOrClearPath: true
+      }
+    },
+    MU: {
+      ticker: "MU",
+      name: "Micron Technology Inc.",
+      assetClass: "STOCK",
+      sectorTag: "HBM3E AI Memory, DRAM & Enterprise NAND Semiconductors",
+      defaultPrice: 105.0,
+      currency: "USD",
+      flip: {
+        cashBillions: 9.2,
+        totalDebtBillions: 13.8,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$9.2B cash & investments vs $13.8B debt; surging HBM3E AI data-center demand drives strong positive free cash flow.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 1.1,
+        leadershipNotes: "CEO Sanjay Mehrotra (SanDisk co-founder) has executed Micron's pivot into high-margin HBM3E and AI server memory.",
+        leadershipPass: true,
+        industryCategory: "Semiconductors & Foundry",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "One of only 3 global DRAM/HBM memory manufacturers supplying NVIDIA GPUs, hyperscalers, and global enterprise servers.",
+        candidateMarketCapBillions: 115,
+        competitors: [
+          { name: "Samsung Electronics", ticker: "SSNLF", marketCapBillions: 265 },
+          { name: "SK Hynix", ticker: "000660.KS", marketCapBillions: 125 },
+          { name: "Western Digital", ticker: "WDC", marketCapBillions: 25 }
+        ],
+        dominantTier1MoatOverride: false,
+        moatDescription: "Fails P: #3 global DRAM/HBM memory maker trailing Samsung Electronics ($265B) by 2.3x in cyclical memory markets.",
+        profitableOrClearPath: true
+      }
+    },
+    VRT: {
+      ticker: "VRT",
+      name: "Vertiv Holdings Co.",
+      assetClass: "STOCK",
+      sectorTag: "AI Data Center Liquid Cooling & Critical Power Infrastructure",
+      defaultPrice: 125.0,
+      currency: "USD",
+      flip: {
+        cashBillions: 1.5,
+        totalDebtBillions: 2.9,
+        positiveFreeCashFlow: true,
+        tvlOrTreasuryBillions: 0,
+        annualEmissionRatePercent: 0,
+        emissionSustainable: true,
+        financialNotes: "$1.5B cash vs $2.9B debt with $1.1B+ annual free cash flow and <1.0x net leverage backed by multi-year AI backlog.",
+        founderLedOrAligned: true,
+        insiderOwnershipPercent: 1.8,
+        leadershipNotes: "Executive Chair Dave Cote & CEO Giordano Albertazzi drove rapid margin expansion and direct NVIDIA reference-design alignment.",
+        leadershipPass: true,
+        industryCategory: "Energy & Grid Infrastructure",
+        tuesdayToWednesdayPass: true,
+        industryNotes: "Mission-critical thermal management, liquid cooling, and UPS power systems — AI data centers overheat and halt Wednesday without Vertiv.",
+        candidateMarketCapBillions: 48,
+        competitors: [
+          { name: "Schneider Electric", ticker: "SBGSY", marketCapBillions: 145 },
+          { name: "Eaton Corporation", ticker: "ETN", marketCapBillions: 135 },
+          { name: "nVent Electric", ticker: "NVT", marketCapBillions: 12 }
+        ],
+        dominantTier1MoatOverride: true,
+        moatDescription: "#1 pure-play AI data-center liquid cooling & thermal partner to NVIDIA with unmatched global field-service footprint.",
         profitableOrClearPath: true
       }
     }
